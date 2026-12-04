@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `db sync ... --json` (and other commands whose last pending work is a DB request) could exit with code 0 and print nothing: the DB worker was unref'd even while a request or close was pending, so Node exited on an empty event loop. The worker is now referenced while requests are in flight and until it has closed.
+
 ## [0.1.60] - 2026-09-27
 
 ### Changed

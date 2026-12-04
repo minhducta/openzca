@@ -113,14 +113,34 @@ class Database {
 
   static async open(filename: string, onClosed: () => void): Promise<Database> {
     const { url, execArgv } = resolveWorkerSpec();
+    // The worker stays referenced until it is ready, so a caller awaiting open()
+    // cannot see the process exit underneath it.
     const worker = new Worker(url, {
       execArgv,
       workerData: { filename },
     });
-    worker.unref();
     const db = new Database(worker, onClosed);
-    await db.#ready;
+    try {
+      await db.#ready;
+    } finally {
+      db.#syncRef();
+    }
     return db;
+  }
+
+  // An idle worker is unref'd so an open DB never keeps the CLI alive. While a
+  // request (or close) is pending it must be ref'd: otherwise, when that request
+  // is the last pending work, Node sees an empty event loop and exits with code 0
+  // before the reply arrives (e.g. `db sync ... --json` printed nothing).
+  #syncRef(): void {
+    if (this.#closed) {
+      return;
+    }
+    if (this.#activeRequests > 0 || this.#closing) {
+      this.#worker.ref();
+    } else {
+      this.#worker.unref();
+    }
   }
 
   get isClosing(): boolean {
@@ -163,6 +183,7 @@ class Database {
     }
     this.#clearIdleClose();
     this.#activeRequests += 1;
+    this.#syncRef();
     await this.#ready;
     const id = this.#nextId;
     this.#nextId += 1;
@@ -176,12 +197,15 @@ class Database {
       this.#worker.postMessage(request);
     } catch (error) {
       this.#pending.delete(id);
+      this.#activeRequests -= 1;
+      this.#syncRef();
       throw error;
     }
     try {
       return await result;
     } finally {
       this.#activeRequests -= 1;
+      this.#syncRef();
       if (this.#activeRequests === 0 && !this.#closed && !this.#closing) {
         this.#scheduleIdleClose();
       }
@@ -221,6 +245,8 @@ class Database {
     }
     this.#closePromise = (async () => {
       this.#closing = true;
+      // Referenced until the worker has exited (see #syncRef).
+      this.#syncRef();
       this.#release();
       this.#clearIdleClose();
       await this.#request("close");
