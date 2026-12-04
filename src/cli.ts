@@ -122,6 +122,7 @@ import {
 import { prepareReplyMessage, prepareStoredReplyMessage } from "./lib/reply.js";
 import { getSendRetryConfigFromEnv, retryable } from "./lib/send-retry.js";
 import { fetchAdaptiveObjectBatches } from "./lib/adaptive-batch.js";
+import { createStickerUrlResolver, isStickerMessageType, parseStickerContent } from "./lib/sticker.js";
 
 const program = new Command();
 
@@ -7677,6 +7678,7 @@ program
             emitLifecycle("connected");
           });
 
+          const resolveStickerUrl = createStickerUrlResolver((id) => api.getStickersDetail(id));
           api.listener.on("message", async (message) => {
           const messageData = message.data as Record<string, unknown>;
           const rawContent = messageData.content;
@@ -7688,10 +7690,18 @@ program
 
           const mediaKind = detectInboundMediaKind(msgType, parsedContent);
           const maxMediaFiles = parseMaxInboundMediaFiles();
-          const remoteMediaUrls =
+          let remoteMediaUrls =
             mediaKind && maxMediaFiles > 0
               ? resolvePreferredMediaUrls(mediaKind, parsedContent).slice(0, maxMediaFiles)
               : [];
+          // Stickers carry only { id, catId, type }: look the image up so it is cached like a photo.
+          const sticker = isStickerMessageType(msgType) ? parseStickerContent(parsedContent) : null;
+          if (sticker) {
+            sticker.url = await resolveStickerUrl(sticker.id);
+            if (sticker.url && remoteMediaUrls.length === 0 && maxMediaFiles > 0) {
+              remoteMediaUrls = [sticker.url];
+            }
+          }
           const quoteRemoteMediaUrls =
             quote && downloadQuoteMedia && maxMediaFiles > 0
               ? (quote.mediaUrls ?? []).slice(0, maxMediaFiles)
@@ -7800,8 +7810,9 @@ program
               ? buildReplyMediaAttachedText({ mediaEntries: quoteMediaEntries })
               : "";
 
-          const caption =
-            rawText.trim().length > 0 && !hasParsedStructuredContent
+          const caption = sticker
+            ? ""
+            : rawText.trim().length > 0 && !hasParsedStructuredContent
               ? rawText.trim()
               : summarizeStructuredContent(msgType, parsedContent);
           let processedText = mediaEntries.length
@@ -7850,11 +7861,14 @@ program
               : typeof messageData.tName === "string"
                 ? messageData.tName
                 : undefined;
-          const mentions = extractInboundMentions({
-            messageData,
-            parsedContent,
-            rawText,
-          });
+          // A sticker's { id, type } is not a mention.
+          const mentions = sticker
+            ? []
+            : extractInboundMentions({
+                messageData,
+                parsedContent,
+                rawText,
+              });
           const mentionIds = mentions.map((item) => item.uid);
           const poll = extractInboundPollInfo(messageData, parsedContent);
           const timestamp = toEpochSeconds(message.data.ts);
@@ -7884,6 +7898,7 @@ program
             mediaType,
             mediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
             mediaKind: mediaKind ?? undefined,
+            sticker: sticker ?? undefined,
             mentions: mentions.length > 0 ? mentions : undefined,
             mentionIds: mentionIds.length > 0 ? mentionIds : undefined,
             poll: poll ?? undefined,
@@ -7918,6 +7933,7 @@ program
               mediaType,
               mediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
               mediaKind: mediaKind ?? undefined,
+              sticker: sticker ?? undefined,
               mentions: mentions.length > 0 ? mentions : undefined,
               mentionIds: mentionIds.length > 0 ? mentionIds : undefined,
               mentionCount: mentions.length > 0 ? mentions.length : undefined,
