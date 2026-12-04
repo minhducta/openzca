@@ -122,7 +122,7 @@ import {
 import { prepareReplyMessage, prepareStoredReplyMessage } from "./lib/reply.js";
 import { getSendRetryConfigFromEnv, retryable } from "./lib/send-retry.js";
 import { fetchAdaptiveObjectBatches } from "./lib/adaptive-batch.js";
-import { createStickerUrlResolver, isStickerMessageType, parseStickerContent } from "./lib/sticker.js";
+import { createStickerUrlResolver, isStickerMessageType, parseStickerContent, stickerMediaUrl } from "./lib/sticker.js";
 
 const program = new Command();
 
@@ -7695,11 +7695,13 @@ program
               ? resolvePreferredMediaUrls(mediaKind, parsedContent).slice(0, maxMediaFiles)
               : [];
           // Stickers carry only { id, catId, type }: look the image up so it is cached like a photo.
+          // An animated sticker caches its sprite and carries frames/frameMs (see lib/sticker.ts).
           const sticker = isStickerMessageType(msgType) ? parseStickerContent(parsedContent) : null;
           if (sticker) {
-            sticker.url = await resolveStickerUrl(sticker.id);
-            if (sticker.url && remoteMediaUrls.length === 0 && maxMediaFiles > 0) {
-              remoteMediaUrls = [sticker.url];
+            Object.assign(sticker, await resolveStickerUrl(sticker.id));
+            const stickerUrl = stickerMediaUrl(sticker);
+            if (stickerUrl && remoteMediaUrls.length === 0 && maxMediaFiles > 0) {
+              remoteMediaUrls = [stickerUrl];
             }
           }
           const quoteRemoteMediaUrls =

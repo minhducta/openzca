@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `listen`: inbound stickers (`chat.sticker`) are resolved with `getStickersDetail` and their image is cached like a photo; the raw message carries `sticker: { id, catId, type, url }`.
+- `listen`: animated stickers (Zalo has no animated WebP for them, only a horizontal PNG sprite) cache the sprite instead of the static image and add `sticker.spriteUrl`, `sticker.frames` and `sticker.frameMs` so clients can play it.
+
 ### Fixed
 
 - `db sync ... --json` (and other commands whose last pending work is a DB request) could exit with code 0 and print nothing: the DB worker was unref'd even while a request or close was pending, so Node exited on an empty event loop. The worker is now referenced while requests are in flight and until it has closed.
