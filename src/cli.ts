@@ -122,7 +122,15 @@ import {
 import { prepareReplyMessage, prepareStoredReplyMessage } from "./lib/reply.js";
 import { getSendRetryConfigFromEnv, retryable } from "./lib/send-retry.js";
 import { fetchAdaptiveObjectBatches } from "./lib/adaptive-batch.js";
-import { createStickerUrlResolver, isStickerMessageType, parseStickerContent, stickerMediaUrl } from "./lib/sticker.js";
+import {
+  createStickerUrlResolver,
+  isStickerMessageType,
+  parseStickerContent,
+  stickerIdsOf,
+  stickerMediaUrl,
+  stickerSummary,
+} from "./lib/sticker.js";
+import { reactionIconNames, reactionLine } from "./lib/reaction.js";
 
 const program = new Command();
 
@@ -1089,7 +1097,8 @@ function parseReaction(input: string): Reactions {
   const enumValue = (Reactions as Record<string, string>)[
     normalized.toUpperCase().replace(/[\s-]/g, "_")
   ];
-  if (enumValue) {
+  // NONE is "": removes the reactions of this account on the message.
+  if (enumValue !== undefined) {
     return enumValue as Reactions;
   }
 
@@ -7310,6 +7319,61 @@ friend
     }),
   );
 
+const stickerCmd = program.command("sticker").description("Sticker lookup (send with msg sticker)");
+
+async function stickerSummaries(api: API, ids: number[]): Promise<StickerSummaryOut[]> {
+  if (ids.length === 0) return [];
+  const details = await api.getStickersDetail(ids);
+  const byId = new Map<number, StickerSummaryOut>();
+  for (const detail of details ?? []) {
+    const summary = stickerSummary(detail);
+    if (summary) byId.set(summary.id, summary);
+  }
+  return ids.map((id) => byId.get(id)).filter((s): s is StickerSummaryOut => Boolean(s));
+}
+
+type StickerSummaryOut = NonNullable<ReturnType<typeof stickerSummary>>;
+
+stickerCmd
+  .command("search <keyword>")
+  .option("-n, --limit <n>", "Maximum stickers (1-100, default 40)")
+  .option("-j, --json", "JSON output")
+  .description("Search stickers by keyword: id, cateId, type and image urls")
+  .action(
+    wrapAction(
+      async (keyword: string, opts: { limit?: string; json?: boolean }, command: Command) => {
+        const limit = Math.min(100, Math.max(1, Number.parseInt(opts.limit ?? "40", 10) || 40));
+        const text = keyword.trim();
+        if (!text) throw new Error("Keyword is required.");
+        const { api } = await requireApi(command);
+        let ids: number[] = [];
+        try {
+          ids = stickerIdsOf(await api.searchSticker(text, limit));
+        } catch (error) {
+          writeDebugLine("sticker.search.fallback", { error: String(error) }, command);
+        }
+        if (ids.length === 0) {
+          ids = stickerIdsOf(await api.getStickers(text));
+        }
+        const result = await stickerSummaries(api, ids.slice(0, limit));
+        output(result, Boolean(opts.json));
+      },
+    ),
+  );
+
+stickerCmd
+  .command("detail <stickerIds...>")
+  .option("-j, --json", "JSON output")
+  .description("Sticker details by id: cateId, type and image urls")
+  .action(
+    wrapAction(async (stickerIds: string[], opts: { json?: boolean }, command: Command) => {
+      const ids = stickerIdsOf(stickerIds).slice(0, 100);
+      if (ids.length === 0) throw new Error("At least one sticker id is required.");
+      const { api } = await requireApi(command);
+      output(await stickerSummaries(api, ids), Boolean(opts.json));
+    }),
+  );
+
 const me = program.command("me").description("Profile/account commands");
 
 me
@@ -7542,6 +7606,8 @@ program
         const downloadQuoteMedia = parseToggleDefaultTrue(
           process.env.OPENZCA_LISTEN_DOWNLOAD_QUOTE_MEDIA,
         );
+        // Off by default: a consumer that does not know kind "reaction" would read it as a message.
+        const emitReactions = parseBooleanFromEnv("OPENZCA_LISTEN_EMIT_REACTIONS", false);
         const sessionId = `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
         const selfId = api.getOwnId();
         const dbWriteEnabled = await shouldWriteToDb(profile, getDbWriteOverride(opts));
@@ -8052,6 +8118,27 @@ program
               );
             }
           }
+          });
+
+          const reactionNames = reactionIconNames(Reactions as unknown as Record<string, string>);
+          api.listener.on("reaction", (reaction) => {
+            if (!emitReactions || !opts.raw) return;
+            const line = reactionLine(reaction, reactionNames);
+            if (!line) return;
+            writeDebugLine(
+              "listen.reaction",
+              {
+                profile,
+                threadId: line.threadId,
+                isGroup: line.isGroup,
+                isSelf: line.isSelf,
+                icon: line.iconName ?? line.icon,
+                targets: line.targets.length,
+                sessionId,
+              },
+              command,
+            );
+            console.log(JSON.stringify(line));
           });
 
           api.listener.on("group_event", async (event: GroupEvent) => {

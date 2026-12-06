@@ -106,3 +106,57 @@ export function createStickerUrlResolver(
     return pending;
   };
 }
+
+// `sticker search` / `sticker detail` output: what a client needs to show a
+// sticker and send it back with `msg sticker <threadId> <id>`.
+export type StickerSummary = {
+  id: number;
+  cateId?: number;
+  type?: number;
+  text?: string;
+  /** Static image. */
+  url: string;
+  /** Animated stickers without animated WebP: sprite of `frames` frames. */
+  spriteUrl?: string;
+  frames?: number;
+  frameMs?: number;
+};
+
+export function stickerSummary(detail: unknown): StickerSummary | null {
+  if (!detail || typeof detail !== "object") return null;
+  const record = detail as Record<string, unknown>;
+  const id = toInt(record.id ?? record.sticker_id);
+  const image = pickStickerImage(detail);
+  if (!id || id <= 0 || !image) return null;
+  const out: StickerSummary = { id, url: image.url };
+  const cateId = toInt(record.cateId ?? record.catId ?? record.cate_id);
+  if (cateId !== undefined) out.cateId = cateId;
+  const type = toInt(record.type);
+  if (type !== undefined) out.type = type;
+  // text is often only the code "[^cateId.id^]": keep a real label only.
+  const text = typeof record.text === "string" ? record.text.trim() : "";
+  if (text && !/^\[\^[0-9.]+\^\]$/.test(text)) out.text = text;
+  if (image.spriteUrl) {
+    out.spriteUrl = image.spriteUrl;
+    out.frames = image.frames;
+    out.frameMs = image.frameMs;
+  }
+  return out;
+}
+
+/** Sticker ids of a search result (StickerBasic[] or ids), deduplicated, in order. */
+export function stickerIdsOf(results: unknown): number[] {
+  const ids: number[] = [];
+  const seen = new Set<number>();
+  for (const item of Array.isArray(results) ? results : []) {
+    const id =
+      item && typeof item === "object"
+        ? toInt((item as Record<string, unknown>).sticker_id ?? (item as Record<string, unknown>).id)
+        : toInt(item);
+    if (id && id > 0 && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}

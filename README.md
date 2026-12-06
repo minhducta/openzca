@@ -110,7 +110,9 @@ You can also open the saved file manually (for example: `open qr.png` on macOS).
 | `openzca msg sticker <threadId> <stickerId>` | Send a sticker |
 | `openzca msg link <threadId> <url>` | Send a link |
 | `openzca msg card <threadId> <contactId>` | Send a contact card |
-| `openzca msg react <msgId> <cliMsgId> <threadId> <reaction>` | React to a message |
+| `openzca msg react <msgId> <cliMsgId> <threadId> <reaction>` | React to a message (`NONE` removes) |
+| `openzca sticker search <keyword> [-n limit] [-j]` | Search stickers: id, cateId, type, image urls |
+| `openzca sticker detail <ids...> [-j]` | Sticker details by id |
 | `openzca msg typing <threadId>` | Send typing indicator |
 | `openzca msg forward <message> <targets...>` | Forward text to multiple targets |
 | `openzca msg delete <msgId> <cliMsgId> <uidFrom> <threadId>` | Delete a message |
@@ -388,6 +390,7 @@ Listener resilience override:
 - `OPENZCA_LISTEN_HEARTBEAT_MS`: heartbeat interval for `listen --supervised --raw` lifecycle events.
   - Default: `30000` (30 seconds).
   - Set to `0` to disable heartbeat events.
+- `OPENZCA_LISTEN_EMIT_REACTIONS=1`: in `--raw` mode, print reactions as `{"kind":"reaction","threadId","isGroup","isSelf","senderId","senderName","icon","iconName","targets":[{"msgId","cliMsgId"}],"timestamp"}` lines (empty `icon` = reactions removed). Off by default.
 - `OPENZCA_LISTEN_INCLUDE_QUOTE_CONTEXT`: include reply context/quoted-media helper lines in `content`.
   - Default: enabled.
   - Set to `0` to disable.

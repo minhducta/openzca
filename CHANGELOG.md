@@ -10,9 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `listen`: inbound stickers (`chat.sticker`) are resolved with `getStickersDetail` and their image is cached like a photo; the raw message carries `sticker: { id, catId, type, url }`.
 - `listen`: animated stickers (Zalo has no animated WebP for them, only a horizontal PNG sprite) cache the sprite instead of the static image and add `sticker.spriteUrl`, `sticker.frames` and `sticker.frameMs` so clients can play it.
+- `listen`: reactions (`reaction` event) are printed as `kind: "reaction"` lines in `--raw` mode when `OPENZCA_LISTEN_EMIT_REACTIONS=1`: thread, sender, Zalo icon code (`icon`, empty = removed) and its `Reactions` name (`iconName`), and the reacted messages (`targets[].msgId/cliMsgId`). Off by default so consumers that do not know the kind do not read it as a message.
+- `sticker search <keyword> [-n limit] [--json]` and `sticker detail <ids...> [--json]`: sticker id, `cateId`, `type` and image urls (`url`, and `spriteUrl`/`frames`/`frameMs` for animated stickers) to show a picker and send with `msg sticker`.
 
 ### Fixed
 
+- `msg react ... NONE` (remove reactions) failed with "Unsupported reaction": the enum value is the empty string.
 - `db sync ... --json` (and other commands whose last pending work is a DB request) could exit with code 0 and print nothing: the DB worker was unref'd even while a request or close was pending, so Node exited on an empty event loop. The worker is now referenced while requests are in flight and until it has closed.
 
 ## [0.1.60] - 2026-09-27
