@@ -14,6 +14,7 @@ import {
 } from "./runtime.js";
 import { asObject, getStringCandidate } from "./listen-inbound.js";
 import type { DebugScope } from "./debug-log.js";
+import { OpError } from "./errors.js";
 
 export const EMOJI_REACTION_MAP: Record<string, Reactions> = {
   "❤️": Reactions.HEART,
@@ -55,7 +56,7 @@ export async function fetchGroupInfoRecord(
   const groups = await fetchGroupInfoRecords(api, [groupId]);
   const group = groups.get(groupId);
   if (!group) {
-    throw new Error(`Group not found: ${groupId}`);
+    throw new OpError("not_found", `Group not found: ${groupId}`);
   }
   return group;
 }
@@ -185,7 +186,7 @@ export function parseReaction(input: string): Reactions {
     return normalized as Reactions;
   }
 
-  throw new Error(
+  throw new OpError("bad_request", 
     `Unsupported reaction \"${input}\". Use emoji (e.g. ❤️) or one of Reactions enum values.`,
   );
 }
@@ -286,7 +287,7 @@ export async function listGroupMemberRows(
 ): Promise<GroupMemberSnapshotRow[]> {
   const groupInfo = preloadedGroupInfo ?? await fetchGroupInfoRecord(api, groupId);
   if (!groupInfo) {
-    throw new Error(`Group not found: ${groupId}`);
+    throw new OpError("not_found", `Group not found: ${groupId}`);
   }
 
   const idsFromMemberIds = Array.isArray(groupInfo.memberIds)

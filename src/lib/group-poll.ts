@@ -1,4 +1,5 @@
 import type { CreatePollOptions } from "zca-js";
+import { OpError } from "./errors.js";
 
 export type CreateGroupPollCliOptions = {
   question?: string;
@@ -13,12 +14,12 @@ export type CreateGroupPollCliOptions = {
 function parsePositiveInteger(value: string, label: string): number {
   const normalized = value.trim();
   if (!/^[1-9]\d*$/.test(normalized)) {
-    throw new Error(`${label} must be a positive integer.`);
+    throw new OpError("bad_request", `${label} must be a positive integer.`);
   }
 
   const parsed = Number.parseInt(normalized, 10);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    throw new Error(`${label} must be a positive integer.`);
+    throw new OpError("bad_request", `${label} must be a positive integer.`);
   }
 
   return parsed;
@@ -27,7 +28,7 @@ function parsePositiveInteger(value: string, label: string): number {
 function requireQuestion(value?: string): string {
   const normalized = value?.trim() ?? "";
   if (!normalized) {
-    throw new Error("Poll question is required.");
+    throw new OpError("bad_request", "Poll question is required.");
   }
   return normalized;
 }
@@ -35,12 +36,12 @@ function requireQuestion(value?: string): string {
 function normalizeOptions(values?: string[]): string[] {
   const normalized = (values ?? []).map((value) => value.trim());
   if (normalized.length < 2) {
-    throw new Error("Poll must include at least two options.");
+    throw new OpError("bad_request", "Poll must include at least two options.");
   }
 
   for (let index = 0; index < normalized.length; index += 1) {
     if (!normalized[index]) {
-      throw new Error(`Poll option ${index + 1} cannot be empty.`);
+      throw new OpError("bad_request", `Poll option ${index + 1} cannot be empty.`);
     }
   }
 
@@ -54,7 +55,7 @@ export function parsePollId(value: string): number {
 export function parsePollOptionIds(values?: string[]): number[] {
   const optionIds = values ?? [];
   if (optionIds.length === 0) {
-    throw new Error("Provide at least one option id.");
+    throw new OpError("bad_request", "Provide at least one option id.");
   }
   return optionIds.map((value) => parsePositiveInteger(value, "Option id"));
 }

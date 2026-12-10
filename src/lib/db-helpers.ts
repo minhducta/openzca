@@ -21,6 +21,7 @@ import { listGroupMemberRows } from "./zalo-directory.js";
 import { writeDebugLine } from "./debug-log.js";
 import { normalizeCachedId, parsePositiveIntOption } from "./runtime.js";
 import type { DebugScope } from "./debug-log.js";
+import { OpError } from "./errors.js";
 
 export function toDbThreadType(groupFlag?: boolean): DbThreadType {
   return groupFlag ? "group" : "user";
@@ -52,7 +53,7 @@ export async function resolveSendReplyQuote(params: {
   const replyMessage = params.replyMessage?.trim();
 
   if (replyId && replyMessage) {
-    throw new Error("Use either --reply-id or --reply-message, not both.");
+    throw new OpError("bad_request", "Use either --reply-id or --reply-message, not both.");
   }
   if (!replyId && !replyMessage) {
     return undefined;
@@ -60,7 +61,7 @@ export async function resolveSendReplyQuote(params: {
 
   if (replyId) {
     if (!(await shouldWriteToDb(params.profile))) {
-      throw new Error("`--reply-id` requires the local DB. Enable DB/listen sync first.");
+      throw new OpError("conflict", "`--reply-id` requires the local DB. Enable DB/listen sync first.");
     }
 
     const row = await getMessageById({
@@ -68,17 +69,17 @@ export async function resolveSendReplyQuote(params: {
       id: replyId,
     });
     if (!row) {
-      throw new Error(`Reply source not found in DB: ${replyId}`);
+      throw new OpError("not_found", `Reply source not found in DB: ${replyId}`);
     }
     if ((row.threadType === "group") !== (params.threadType === ThreadType.Group)) {
-      throw new Error("Reply source thread type does not match --group.");
+      throw new OpError("bad_request", "Reply source thread type does not match --group.");
     }
     if (row.threadId !== params.threadId) {
-      throw new Error("Reply source belongs to a different thread.");
+      throw new OpError("bad_request", "Reply source belongs to a different thread.");
     }
     if (!row.rawMessage || typeof row.rawMessage !== "object") {
       if (!row.rawPayload || typeof row.rawPayload !== "object") {
-        throw new Error(
+        throw new OpError("bad_request", 
           "Reply source found in DB but has no reusable raw message payload. Re-sync or capture it via listener first.",
         );
       }
@@ -95,7 +96,7 @@ export async function resolveSendReplyQuote(params: {
   try {
     parsedReplyMessage = JSON.parse(replyMessage as string);
   } catch (error) {
-    throw new Error(
+    throw new OpError("bad_request", 
       `Invalid JSON for --reply-message: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
@@ -105,7 +106,7 @@ export async function resolveSendReplyQuote(params: {
     selfId: params.api.getOwnId(),
   });
   if (preparedReply.inferredThreadId && preparedReply.inferredThreadId !== params.threadId) {
-    throw new Error("Reply message belongs to a different thread.");
+    throw new OpError("bad_request", "Reply message belongs to a different thread.");
   }
   return preparedReply.quote;
 }
@@ -317,7 +318,7 @@ export function parseSinceDuration(label: string, value?: string): number | unde
   if (!value || !value.trim()) {
     return undefined;
   }
-  throw new Error(
+  throw new OpError("bad_request", 
     `${label} must be a relative duration like 30s, 7m, 24h, 7d, or 2w.`,
   );
 }
@@ -330,7 +331,7 @@ export function parseTimeBoundary(label: string, value?: string): number | undef
   if (!value || !value.trim()) {
     return undefined;
   }
-  throw new Error(
+  throw new OpError("bad_request", 
     `${label} must be an ISO timestamp, a date, or unix seconds/ms.`,
   );
 }
@@ -342,7 +343,7 @@ export function pickExclusiveOption(
   aliasValue: string | undefined,
 ): string | undefined {
   if (primaryValue?.trim() && aliasValue?.trim()) {
-    throw new Error(`Use either ${primaryLabel} or ${aliasLabel}, not both.`);
+    throw new OpError("bad_request", `Use either ${primaryLabel} or ${aliasLabel}, not both.`);
   }
   return primaryValue?.trim() ? primaryValue : aliasValue?.trim() ? aliasValue : undefined;
 }
@@ -358,11 +359,11 @@ export function resolveMessageTimeRange(opts: {
   const untilValue = pickExclusiveOption("--until", opts.until, "--to", opts.to);
 
   if (sinceValue && fromValue) {
-    throw new Error("Use either --since for a rolling window or --from/--to for an explicit range, not both.");
+    throw new OpError("bad_request", "Use either --since for a rolling window or --from/--to for an explicit range, not both.");
   }
 
   if (sinceValue && untilValue) {
-    throw new Error("Do not combine --since with --to/--until. Use --from/--to for explicit ranges.");
+    throw new OpError("bad_request", "Do not combine --since with --to/--until. Use --from/--to for explicit ranges.");
   }
 
   return {
@@ -384,7 +385,7 @@ export function resolveMessageQueryOptions(opts: {
 }): { sinceMs?: number; untilMs?: number; limit?: number; newestFirst: boolean } {
   const { sinceMs, untilMs } = resolveMessageTimeRange(opts);
   if (opts.all && opts.limit?.trim()) {
-    throw new Error("Use either --all or --limit, not both.");
+    throw new OpError("bad_request", "Use either --all or --limit, not both.");
   }
 
   const explicitLimit = parsePositiveIntOption("--limit", opts.limit);

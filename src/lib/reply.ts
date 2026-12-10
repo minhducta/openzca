@@ -1,4 +1,5 @@
 import { ThreadType, type SendMessageQuote } from "zca-js";
+import { OpError } from "./errors.js";
 
 type ReplyMessageRecord = Record<string, unknown>;
 
@@ -93,20 +94,20 @@ export function prepareStoredReplyMessage(
         ? ThreadType.User
         : undefined;
   if (storedThreadType !== undefined && storedThreadType !== params.threadType) {
-    throw new Error("Reply source thread type does not match --group.");
+    throw new OpError("bad_request", "Reply source thread type does not match --group.");
   }
 
   const storedThreadId =
     firstString([record.threadId, record.rawThreadId]) ?? undefined;
   if (storedThreadId && storedThreadId !== params.threadId) {
-    throw new Error("Reply source belongs to a different thread.");
+    throw new OpError("bad_request", "Reply source belongs to a different thread.");
   }
 
   const rawMessage = asOptionalReplyMessageRecord(record.rawMessage);
   const rawPayload = asOptionalReplyMessageRecord(record.rawPayload);
   const replyRecord = rawMessage ?? rawPayload;
   if (!replyRecord) {
-    throw new Error(
+    throw new OpError("bad_request", 
       "Reply source found in DB but has no reusable raw message payload. Re-sync or capture it via listener first.",
     );
   }
@@ -119,7 +120,7 @@ export function prepareStoredReplyMessage(
 
 function asReplyMessageRecord(value: unknown): ReplyMessageRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Reply message must be a JSON object matching the raw message.data shape.");
+    throw new OpError("bad_request", "Reply message must be a JSON object matching the raw message.data shape.");
   }
   return value as ReplyMessageRecord;
 }
@@ -141,7 +142,7 @@ function parseReplyMessageContent(
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
-  throw new Error("Reply message content must be a string or object.");
+  throw new OpError("bad_request", "Reply message content must be a string or object.");
 }
 
 function stripEnrichedReplyDecorations(value: string): string {
@@ -168,7 +169,7 @@ function parseReplyMessagePropertyExt(
     return undefined;
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("Reply message propertyExt must be an object when provided.");
+    throw new OpError("bad_request", "Reply message propertyExt must be an object when provided.");
   }
   return value as SendMessageQuote["propertyExt"];
 }
@@ -184,7 +185,7 @@ function parseReplyMessageTtl(value: unknown): number {
         ? Number(value)
         : Number.NaN;
   if (!Number.isFinite(parsed)) {
-    throw new Error("Reply message ttl must be a finite number.");
+    throw new OpError("bad_request", "Reply message ttl must be a finite number.");
   }
   return Math.trunc(parsed);
 }
@@ -192,7 +193,7 @@ function parseReplyMessageTtl(value: unknown): number {
 function requireStringLike(values: unknown[], label: string): string {
   const value = firstString(values);
   if (!value) {
-    throw new Error(`Missing ${label}.`);
+    throw new OpError("bad_request", `Missing ${label}.`);
   }
   return value;
 }
@@ -206,7 +207,7 @@ function requireTsString(values: unknown[], label: string): string {
       return String(Math.trunc(value));
     }
   }
-  throw new Error(`Missing ${label}.`);
+  throw new OpError("bad_request", `Missing ${label}.`);
 }
 
 function firstString(values: unknown[]): string | undefined {

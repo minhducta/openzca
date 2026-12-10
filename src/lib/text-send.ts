@@ -6,6 +6,7 @@ import {
   type GroupMentionMember,
 } from "./group-mentions.js";
 import { parseTextStyles } from "./text-styles.js";
+import { OpError } from "./errors.js";
 
 export const ZALO_TEXT_MESSAGE_MAX_LENGTH = 2000;
 export const ZALO_TEXT_REQUEST_PARAMS_MAX_ESTIMATE = 4000;
@@ -153,7 +154,7 @@ export function planTextSendPayloadsForDelivery(params: {
     });
     const splitChunks = splitTextSendPayload(currentPayload, targetLength);
     if (splitChunks.length <= 1) {
-      throw new Error(
+      throw new OpError("bad_request", 
         `Unable to split formatted text payload into deliverable chunks within ${targetLength} characters.`,
       );
     }
@@ -168,7 +169,7 @@ export function splitTextSendPayload(
   maxLength = ZALO_TEXT_MESSAGE_MAX_LENGTH,
 ): TextSendPayload[] {
   if (!Number.isInteger(maxLength) || maxLength <= 0) {
-    throw new Error("Text chunk size must be a positive integer");
+    throw new OpError("bad_request", "Text chunk size must be a positive integer");
   }
 
   const payloadObject = normalizeTextSendPayload(payload);
@@ -439,7 +440,7 @@ function findChunkEnd(
     }
   }
 
-  throw new Error(
+  throw new OpError("bad_request", 
     `Unable to split text payload safely within ${maxLength} characters.`,
   );
 }
@@ -536,7 +537,7 @@ function buildMentionInfo(
     });
 
   if (totalMentionLen > msg.length) {
-    throw new Error("Invalid mentions: total mention characters exceed message length");
+    throw new OpError("bad_request", "Invalid mentions: total mention characters exceed message length");
   }
   if (mentionsFinal.length === 0) {
     return undefined;

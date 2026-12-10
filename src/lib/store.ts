@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { ProfileCachePayload, ProfilesDb, StoredCredentials } from "./types.js";
+import { OpError } from "./errors.js";
 
 const PROFILE_NAME_RE = /^[A-Za-z0-9_-]+$/;
 
@@ -33,7 +34,7 @@ function nowIso(): string {
 
 export function assertProfileName(name: string): void {
   if (!PROFILE_NAME_RE.test(name)) {
-    throw new Error(
+    throw new OpError("bad_request", 
       "Invalid profile name. Use only letters, numbers, dashes, and underscores.",
     );
   }
@@ -124,7 +125,7 @@ export async function addProfile(name: string): Promise<void> {
 
   const db = await ensureProfilesDb();
   if (db.profiles[name]) {
-    throw new Error(`Profile \"${name}\" already exists.`);
+    throw new OpError("conflict", `Profile \"${name}\" already exists.`);
   }
 
   db.profiles[name] = {
@@ -138,7 +139,7 @@ export async function addProfile(name: string): Promise<void> {
 export async function setDefaultProfile(name: string): Promise<void> {
   const db = await ensureProfilesDb();
   if (!db.profiles[name]) {
-    throw new Error(`Profile \"${name}\" does not exist.`);
+    throw new OpError("not_found", `Profile \"${name}\" does not exist.`);
   }
   db.defaultProfile = name;
   db.profiles[name].updatedAt = nowIso();
@@ -148,7 +149,7 @@ export async function setDefaultProfile(name: string): Promise<void> {
 export async function setProfileLabel(name: string, label: string): Promise<void> {
   const db = await ensureProfilesDb();
   if (!db.profiles[name]) {
-    throw new Error(`Profile \"${name}\" does not exist.`);
+    throw new OpError("not_found", `Profile \"${name}\" does not exist.`);
   }
 
   db.profiles[name].label = label;
@@ -159,7 +160,7 @@ export async function setProfileLabel(name: string, label: string): Promise<void
 export async function removeProfile(name: string): Promise<void> {
   const db = await ensureProfilesDb();
   if (!db.profiles[name]) {
-    throw new Error(`Profile \"${name}\" does not exist.`);
+    throw new OpError("not_found", `Profile \"${name}\" does not exist.`);
   }
 
   delete db.profiles[name];
@@ -194,7 +195,7 @@ export async function resolveProfileName(flagProfile?: string): Promise<string> 
       await ensureProfile(DEFAULT_PROFILE);
       return DEFAULT_PROFILE;
     }
-    throw new Error(
+    throw new OpError("not_found", 
       `Profile \"${picked}\" does not exist. Create it with: account add ${picked}`,
     );
   }

@@ -1,5 +1,6 @@
 // `db sync`: imports groups, friends and chat windows from Zalo into the local DB.
 
+import type { ListenerLike } from "./listener-ipc.js";
 import { type API } from "zca-js";
 import {
   closeDb,
@@ -25,6 +26,7 @@ import {
   toDbRecordFromRecentMessage,
 } from "./history.js";
 import type { DebugScope } from "./debug-log.js";
+import { OpError } from "./errors.js";
 
 export type SyncProgressReporter = (message: string) => void;
 
@@ -296,6 +298,8 @@ export async function hydrateUnknownLiveGroup(params: {
 }
 
 export async function syncDbGroupHistoryFull(params: {
+  /** WebSocket for old_messages; defaults to api.listener. */
+  listener?: ListenerLike;
   profile: string;
   api: API;
   selfId: string;
@@ -353,6 +357,7 @@ export async function syncDbGroupHistoryFull(params: {
   try {
     params.progress?.(`syncing full history for ${params.targetGroupIds.size} group(s)`);
     const result = await crawlGroupHistoryViaListener(params.api, {
+      listener: params.listener,
       maxPages: Number.MAX_SAFE_INTEGER,
       idleTimeoutMs: 15_000,
       onMessages: persistMessages,
@@ -382,7 +387,12 @@ export async function syncDbGroupHistoryFull(params: {
   const topoffErrors: { groupId: string; error: string }[] = [];
   for (const groupId of params.targetGroupIds) {
     try {
-      const messages = await fetchRecentGroupMessagesViaApi(params.api, groupId, fallbackCount);
+      const messages = await fetchRecentGroupMessagesViaApi(
+        params.api,
+        groupId,
+        fallbackCount,
+        params.listener ?? params.api.listener,
+      );
       await persistMessages(messages);
       params.progress?.(`group ${groupId}: fetched ${messages.length} message(s) from group history API`);
     } catch (error) {
@@ -444,6 +454,8 @@ export async function syncDbFriendDirectory(params: {
 }
 
 export async function syncDbChatThread(params: {
+  /** WebSocket for old_messages; defaults to api.listener. */
+  listener?: ListenerLike;
   profile: string;
   api: API;
   selfId: string;
@@ -474,7 +486,12 @@ export async function syncDbChatThread(params: {
     isHidden: params.hiddenIds.has(params.threadId) || params.hiddenIds.has(scopeThreadId),
   });
 
-  const messages = await fetchRecentUserMessagesViaListener(params.api, params.threadId, params.count);
+  const messages = await fetchRecentUserMessagesViaListener(
+    params.api,
+    params.threadId,
+    params.count,
+    params.listener ?? params.api.listener,
+  );
   for (const message of messages) {
     await persistMessage(
       toDbRecordFromRecentMessage({
@@ -508,6 +525,8 @@ export async function syncDbChatThread(params: {
 }
 
 export async function syncDbChatsBestEffort(params: {
+  /** WebSocket for old_messages; defaults to api.listener. */
+  listener?: ListenerLike;
   profile: string;
   api: API;
   selfId: string;
@@ -520,7 +539,11 @@ export async function syncDbChatsBestEffort(params: {
 }): Promise<void> {
   const scanLimit = Math.max(params.count * 10, 500);
   params.progress?.(`scanning recent DM/chat windows (target window ${params.count}, scan limit ${scanLimit})`);
-  const messages = await fetchRecentUserMessagesAcrossThreads(params.api, scanLimit);
+  const messages = await fetchRecentUserMessagesAcrossThreads(
+    params.api,
+    scanLimit,
+    params.listener ?? params.api.listener,
+  );
   const seenScopes = new Set<string>();
 
   for (const message of messages) {
@@ -571,6 +594,8 @@ export async function syncDbChatsBestEffort(params: {
 }
 
 export async function runDbSync(params: {
+  /** WebSocket for old_messages; defaults to api.listener. */
+  listener?: ListenerLike;
   profile: string;
   api: API;
   command?: DebugScope;
@@ -682,6 +707,7 @@ export async function runDbSync(params: {
         }
       }
       await syncDbGroupHistoryFull({
+        listener: params.listener,
         profile,
         api,
         selfId,
@@ -694,7 +720,7 @@ export async function runDbSync(params: {
 
     if (params.mode === "group") {
       if (!params.groupId) {
-        throw new Error("Missing group id for db sync group.");
+        throw new OpError("bad_request", "Missing group id for db sync group.");
       }
       const group = await fetchGroupInfoRecord(api, params.groupId);
       const title = extractGroupTitle(group);
@@ -720,6 +746,7 @@ export async function runDbSync(params: {
         });
       }
       await syncDbGroupHistoryFull({
+        listener: params.listener,
         profile,
         api,
         selfId,
@@ -732,12 +759,13 @@ export async function runDbSync(params: {
 
     if (params.mode === "chat") {
       if (!params.threadId) {
-        throw new Error("Missing chat id for db sync chat.");
+        throw new OpError("bad_request", "Missing chat id for db sync chat.");
       }
       if (friendNames.size === 0) {
         friendNames = await persistFriendDirectory(profile, api);
       }
       await syncDbChatThread({
+        listener: params.listener,
         profile,
         api,
         selfId,
@@ -756,6 +784,7 @@ export async function runDbSync(params: {
         friendNames = await persistFriendDirectory(profile, api);
       }
       await syncDbChatsBestEffort({
+        listener: params.listener,
         profile,
         api,
         selfId,

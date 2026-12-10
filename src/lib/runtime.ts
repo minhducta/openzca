@@ -4,6 +4,7 @@ import { ThreadType } from "zca-js";
 import { getSendRetryConfigFromEnv, retryable } from "./send-retry.js";
 import { writeDebugLine } from "./debug-log.js";
 import type { DebugScope } from "./debug-log.js";
+import { OpError } from "./errors.js";
 
 export function asThreadType(groupFlag?: boolean): ThreadType {
   return groupFlag ? ThreadType.Group : ThreadType.User;
@@ -233,7 +234,7 @@ export function parseNonNegativeIntOption(label: string, value?: string): number
   if (!value || !value.trim()) return undefined;
   const parsed = Number(value.trim());
   if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new Error(`${label} must be a non-negative number.`);
+    throw new OpError("bad_request", `${label} must be a non-negative number.`);
   }
   return Math.trunc(parsed);
 }
@@ -242,7 +243,7 @@ export function parsePositiveIntOption(label: string, value?: string): number | 
   if (!value || !value.trim()) return undefined;
   const parsed = Number(value.trim());
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new Error(`${label} must be a positive number.`);
+    throw new OpError("bad_request", `${label} must be a positive number.`);
   }
   return Math.trunc(parsed);
 }

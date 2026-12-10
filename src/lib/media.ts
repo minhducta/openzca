@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { OpError } from "./errors.js";
 
 const CONTENT_TYPE_EXT: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -119,7 +120,7 @@ export async function downloadUrlsToTempFiles(
     const url = urls[i];
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error(`Failed to download URL: ${url} (${response.status})`);
+      throw new OpError("bad_request", `Failed to download URL: ${url} (${response.status})`);
     }
 
     const ext = inferExt(url, response.headers.get("content-type"));
@@ -142,7 +143,7 @@ export async function assertFilesExist(files: string[]): Promise<void> {
     try {
       await fs.access(file);
     } catch {
-      throw new Error(`File not found: ${file}`);
+      throw new OpError("bad_request", `File not found: ${file}`);
     }
   }
 }

@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
-import fsSync from "node:fs";
 import fs from "node:fs/promises";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
@@ -12,129 +10,31 @@ const require = createRequire(import.meta.url);
 const { version: PKG_VERSION } = require("../package.json");
 import util from "node:util";
 import { Command } from "commander";
+import { Reactions, ThreadType, type API, type Credentials, type GroupEvent } from "zca-js";
+import { ensureProfile, listProfiles, loadCredentials, resolveProfileName } from "./lib/store.js";
+import { normalizeInboundListenRecord, persistMessage, type DbMedia, type DbMention } from "./lib/db.js";
 import {
-  DestType,
-  Gender,
-  Reactions,
-  ReviewPendingMemberRequestStatus,
-  ThreadType,
-  type API,
-  type Credentials,
-  type GroupEvent,
-  type SendMessageQuote,
-} from "zca-js";
-import {
-  APP_HOME,
-  PROFILES_FILE,
-  addProfile,
-  clearCache,
-  clearCredentials,
-  ensureProfile,
-  getCredentialsPath,
-  getProfileDir,
-  listProfiles,
-  loadCredentials,
-  readCache,
-  removeProfile,
-  resolveProfileName,
-  setDefaultProfile,
-  setProfileLabel,
-  writeCache,
-} from "./lib/store.js";
-import {
-  closeDb,
-  disableDb,
-  enableDb,
-  enqueueDbWrite,
-  findContacts,
-  findFriends,
-  getContactInfo,
-  getFriendInfo,
-  getDbConfigPath,
-  getDbStatus,
-  getMessageById,
-  getSelfProfile,
-  getThreadInfo,
-  isDbEnabled,
-  listChats,
-  listContacts,
-  listFriends,
-  listGroups,
-  listMessages,
-  listRecentMessages,
-  listSyncState,
-  listThreadMembers,
-  normalizeInboundListenRecord,
-  persistContact,
-  persistMessage,
-  persistSelfProfile,
-  persistThread,
-  readDbConfig,
-  reconcileFriendRelationships,
-  replaceThreadMembers,
-  resolveDbPath,
-  resolveScopeThreadId,
-  setSyncState,
-  type DbMedia,
-  type DbMention,
-  type DbThreadType,
-} from "./lib/db.js";
-import {
-  createZaloClient,
   loginWithCredentialPayload,
   loginWithQrAndPersist,
   loginWithStoredCredentials,
   toCredentials,
 } from "./lib/client.js";
-import {
-  assertFilesExist,
-  collectValues,
-  downloadUrlsToTempFiles,
-  isHttpUrl,
-  normalizeMediaInput,
-  normalizeInputList,
-} from "./lib/media.js";
-import { buildCreatePollOptions, parsePollId, parsePollOptionIds } from "./lib/group-poll.js";
+import { collectValues, normalizeMediaInput } from "./lib/media.js";
 import { extractInboundPollInfo } from "./lib/listen-poll.js";
-import { parseDurationInput, parseTimeBoundaryInput } from "./lib/time-range.js";
 import { hasPotentialOutboundGroupMention, type GroupMentionMember } from "./lib/group-mentions.js";
-import {
-  analyzeTextSendPayload,
-  buildTextSendPayload,
-  planTextSendPayloadsForDelivery,
-  ZALO_TEXT_MESSAGE_MAX_LENGTH,
-  ZALO_TEXT_REQUEST_PARAMS_MAX_ESTIMATE,
-} from "./lib/text-send.js";
+import { analyzeTextSendPayload } from "./lib/text-send.js";
 import { parseTextStyles } from "./lib/text-styles.js";
-import { isFfmpegAvailable, planVideoSendMode, sendNativeVideo } from "./lib/video-send.js";
-import {
-  getVoicePublishCommandFromEnv,
-  normalizeVoiceForPublish,
-  publishVoiceFile,
-} from "./lib/voice-send.js";
-import { prepareReplyMessage, prepareStoredReplyMessage } from "./lib/reply.js";
-import { getSendRetryConfigFromEnv, retryable } from "./lib/send-retry.js";
-import { fetchAdaptiveObjectBatches } from "./lib/adaptive-batch.js";
 import {
   createStickerUrlResolver,
   isStickerMessageType,
   parseStickerContent,
-  stickerIdsOf,
   stickerMediaUrl,
-  stickerSummary,
 } from "./lib/sticker.js";
 import { reactionIconNames, reactionLine } from "./lib/reaction.js";
 import {
-  buildGroupsDetailed,
-  formatDateOnly,
-  listGroupMemberRows,
   listGroupMentionMembers,
   normalizeAccountInfo,
-  normalizeFriendLookupRows,
-  normalizeMeInfoOutput,
-  parseReaction,
   refreshCacheForProfile,
-  resolveUploadThreadType,
 } from "./lib/zalo-directory.js";
 import { commandPathLabel, getDebugOptions, resolveDebugEnabled, writeDebugLine } from "./lib/debug-log.js";
 import { setRootDebugScope } from "./lib/debug-log.js";
@@ -157,26 +57,15 @@ import {
   acquireListenerOwnerLock,
   readActiveListenerOwner,
   startListenerIpcServer,
-  tryUploadViaListenerIpc,
   withUploadListener,
 } from "./lib/listener-ipc.js";
-import {
-  getDbWriteOverride,
-  persistOutgoingMessageBestEffort,
-  resolveMessageQueryOptions,
-  resolveSendReplyQuote,
-  resolveStoredChatThreadType,
-  scheduleDbWrite,
-  shouldWriteToDb,
-} from "./lib/db-helpers.js";
+import { getDbWriteOverride, scheduleDbWrite, shouldWriteToDb } from "./lib/db-helpers.js";
 import {
   SyncProgressReporter,
   hydrateUnknownLiveGroup,
   persistLiveDmContact,
   resolveSyncWindowCount,
-  runDbSync,
 } from "./lib/db-sync.js";
-import { fetchRecentGroupMessagesViaApi, fetchRecentUserMessagesViaListener } from "./lib/history.js";
 import {
   asObject,
   buildMediaAttachedText,
@@ -195,6 +84,129 @@ import {
   resolvePreferredMediaUrls,
   summarizeStructuredContent,
 } from "./lib/listen-inbound.js";
+
+import type { OpContext, UploadRouteKind, WsAccess } from "./lib/ops/context.js";
+import {
+  accountAdd,
+  accountLabel,
+  accountList,
+  accountRemove,
+  accountSwitch,
+  authCacheClear,
+  authCacheInfo,
+  authCacheRefresh,
+  authLogout,
+  authStatus,
+} from "./lib/ops/auth.js";
+import {
+  dbChatInfo,
+  dbChatList,
+  dbChatMessages,
+  dbContactFind,
+  dbContactInfo,
+  dbContactList,
+  dbContactMessages,
+  dbDisable,
+  dbEnable,
+  dbGroupInfo,
+  dbGroupList,
+  dbGroupMembers,
+  dbGroupMessages,
+  dbMeId,
+  dbMeInfo,
+  dbMessageGet,
+  dbReset,
+  dbStatus,
+  dbSync as runDbSyncOp,
+  type MessageQueryInput,
+} from "./lib/ops/db.js";
+import {
+  friendAccept,
+  friendAdd,
+  friendAlias,
+  friendAliases,
+  friendBlock,
+  friendBlockFeed,
+  friendBoards,
+  friendCancel,
+  friendFind,
+  friendList,
+  friendListRows,
+  friendOnline,
+  friendRecommendations,
+  friendReject,
+  friendRemove,
+  friendRemoveAlias,
+  friendRequestStatus,
+  friendSent,
+} from "./lib/ops/friend.js";
+import {
+  groupAddDeputy,
+  groupAddMembers,
+  groupAvatar,
+  groupBlock,
+  groupBlocked,
+  groupCreate,
+  groupDisableLink,
+  groupDisperse,
+  groupEnableLink,
+  groupInfo,
+  groupJoinLink,
+  groupLeave,
+  groupLinkDetail,
+  groupList,
+  groupListRows,
+  groupMembers,
+  groupPending,
+  groupPollCreate,
+  groupPollDetail,
+  groupPollLock,
+  groupPollShare,
+  groupPollVote,
+  groupRemoveDeputy,
+  groupRemoveMembers,
+  groupRename,
+  groupReview,
+  groupSettings,
+  groupTransfer,
+  groupUnblock,
+  type GroupPollCreateInput,
+  type GroupSettingsInput,
+} from "./lib/ops/group.js";
+import {
+  meAvatar,
+  meAvatars,
+  meDeleteAvatar,
+  meId,
+  meInfo,
+  meLastOnline,
+  meReuseAvatar,
+  meStatus,
+  meUpdate,
+  type MeUpdateInput,
+} from "./lib/ops/me.js";
+import {
+  msgCard,
+  msgDelete,
+  msgEdit,
+  msgForward,
+  msgImage,
+  msgLink,
+  msgListPins,
+  msgMemberInfo,
+  msgPin,
+  msgReact,
+  msgRecent,
+  msgSend,
+  msgSticker,
+  msgTyping,
+  msgUndo,
+  msgUpload,
+  msgVideo,
+  msgVoice,
+  summarizeMemberInfo,
+} from "./lib/ops/msg.js";
+import { stickerDetail, stickerSearch } from "./lib/ops/sticker.js";
 
 const program = new Command();
 setRootDebugScope(program);
@@ -342,6 +354,42 @@ async function requireApi(
   return { profile, api };
 }
 
+function createCliWsAccess(profile: string, command?: Command): WsAccess {
+  return {
+    historyListener: async (api) => api.listener,
+    withUploads: (api, task) => withUploadListener(api, command, () => task(api)),
+    ensureUploadRoute: async (kind: UploadRouteKind) => {
+      if (!parseBooleanFromEnv("OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER", true)) return;
+      const owner = await readActiveListenerOwner(profile);
+      if (owner && owner.pid !== process.pid) {
+        throw new Error(
+          `Active listener owner detected for profile "${profile}" (pid ${owner.pid}), ` +
+            `but ${kind === "video" ? "video upload" : "upload"} IPC is unavailable. Restart \`openzca listen\` with latest version ` +
+            "or set OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER=0 to allow fallback listener startup.",
+        );
+      }
+    },
+  };
+}
+
+/** Operation context of one CLI command: the active profile, a lazy login, stderr warnings. */
+async function cliContext(
+  command?: Command,
+  options: { selfListen?: boolean; progress?: (message: string) => void } = {},
+): Promise<OpContext> {
+  const profile = await currentProfile(command);
+  let apiPromise: Promise<API> | undefined;
+  return {
+    profile,
+    scope: command,
+    getApi: () => (apiPromise ??= loginWithStoredCredentials(profile, { selfListen: options.selfListen })),
+    warn: (message) => console.error(message),
+    ws: createCliWsAccess(profile, command),
+    progress: options.progress,
+    checkLocalPath: async (input) => input,
+  };
+}
+
 async function confirmDestructiveAction(message: string): Promise<boolean> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error("Refusing destructive operation without --yes in non-interactive mode.");
@@ -480,22 +528,7 @@ account
   .description("List all account profiles")
   .action(
     wrapAction(async () => {
-      const db = await listProfiles();
-      const active = await resolveProfileName();
-
-      const rows = await Promise.all(
-        Object.entries(db.profiles).map(async ([name, meta]) => ({
-          name,
-          label: meta.label ?? "",
-          default: name === db.defaultProfile,
-          active: name === active,
-          loggedIn: Boolean(await loadCredentials(name)),
-          createdAt: meta.createdAt,
-          updatedAt: meta.updatedAt,
-        })),
-      );
-
-      output(rows, false);
+      output(await accountList(), false);
     }),
   );
 
@@ -516,7 +549,7 @@ account
   .description("Set default profile")
   .action(
     wrapAction(async (name: string) => {
-      await setDefaultProfile(name);
+      await accountSwitch({ name });
       console.log(`Default profile set to: ${name}`);
     }),
   );
@@ -527,7 +560,7 @@ account
   .description("Create a new profile")
   .action(
     wrapAction(async (name = "default") => {
-      await addProfile(name);
+      await accountAdd({ name });
       console.log(`Profile created: ${name}`);
       console.log(`Next step: openzca --profile ${name} auth login`);
     }),
@@ -538,7 +571,7 @@ account
   .description("Set label for profile")
   .action(
     wrapAction(async (name: string, label: string) => {
-      await setProfileLabel(name, label);
+      await accountLabel({ name, label });
       console.log(`Updated label for ${name}`);
     }),
   );
@@ -549,7 +582,7 @@ account
   .description("Remove profile")
   .action(
     wrapAction(async (name: string) => {
-      await removeProfile(name);
+      await accountRemove({ name });
       console.log(`Removed profile: ${name}`);
     }),
   );
@@ -629,10 +662,10 @@ auth
   .command("logout")
   .description("Remove saved credentials from active profile")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      await clearCredentials(profile);
-      console.log(`Logged out profile ${profile}`);
+    wrapAction(async (_opts: unknown, command: Command) => {
+      const ctx = await cliContext(command);
+      await authLogout(ctx);
+      console.log(`Logged out profile ${ctx.profile}`);
     }),
   );
 
@@ -640,26 +673,8 @@ auth
   .command("status")
   .description("Show login status")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      const credentials = await loadCredentials(profile);
-      if (!credentials) {
-        throw new Error(`Profile ${profile}: not logged in`);
-      }
-
-      const api = await createZaloClient().login(toCredentials(credentials));
-      const me = normalizeAccountInfo(await api.fetchAccountInfo());
-
-      output(
-        {
-          profile,
-          loggedIn: true,
-          userId: me.userId,
-          displayName: me.displayName,
-          credentialsPath: getCredentialsPath(profile),
-        },
-        false,
-      );
+    wrapAction(async (_opts: unknown, command: Command) => {
+      output(await authStatus(await cliContext(command)), false);
     }),
   );
 
@@ -667,11 +682,10 @@ auth
   .command("cache-refresh")
   .description("Refresh friends/groups cache")
   .action(
-    wrapAction(async (command: Command) => {
-      const { profile, api } = await requireApi(command);
-      const counts = await refreshCacheForProfile(profile, api);
+    wrapAction(async (_opts: unknown, command: Command) => {
+      const counts = await authCacheRefresh(await cliContext(command));
       console.log(
-        `Cache refreshed for ${profile}: ${counts.friends} friends, ${counts.groups} groups`,
+        `Cache refreshed for ${counts.profile}: ${counts.friends} friends, ${counts.groups} groups`,
       );
     }),
   );
@@ -680,20 +694,8 @@ auth
   .command("cache-info")
   .description("Show cache metadata")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      const cache = await readCache(profile);
-      output(
-        {
-          profile,
-          appHome: APP_HOME,
-          profilesFile: PROFILES_FILE,
-          friendsCount: cache.friends.length,
-          groupsCount: cache.groups.length,
-          updatedAt: cache.updatedAt,
-        },
-        false,
-      );
+    wrapAction(async (_opts: unknown, command: Command) => {
+      output(await authCacheInfo(await cliContext(command)), false);
     }),
   );
 
@@ -701,10 +703,10 @@ auth
   .command("cache-clear")
   .description("Clear local cache")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      await clearCache(profile);
-      console.log(`Cache cleared for profile ${profile}`);
+    wrapAction(async (_opts: unknown, command: Command) => {
+      const ctx = await cliContext(command);
+      await authCacheClear(ctx);
+      console.log(`Cache cleared for profile ${ctx.profile}`);
     }),
   );
 
@@ -716,9 +718,7 @@ dbCmd
   .description("Enable local SQLite persistence for the active profile")
   .action(
     wrapAction(async (opts: { path?: string }, command: Command) => {
-      const profile = await currentProfile(command);
-      await enableDb(profile, opts.path);
-      output(await getDbStatus(profile), false);
+      output(await dbEnable(await cliContext(command), { path: opts.path }), false);
     }),
   );
 
@@ -726,11 +726,8 @@ dbCmd
   .command("disable")
   .description("Disable automatic SQLite persistence for the active profile")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      await disableDb(profile);
-      await closeDb(profile);
-      output(await getDbStatus(profile), false);
+    wrapAction(async (_opts: unknown, command: Command) => {
+      output(await dbDisable(await cliContext(command)), false);
     }),
   );
 
@@ -754,49 +751,7 @@ dbCmd
           return;
         }
       }
-      const profile = await currentProfile(command);
-      const dbPath = await resolveDbPath(profile);
-      const configPath = getDbConfigPath(profile);
-      await closeDb(profile);
-
-      const removedPaths: string[] = [];
-      const deleteIfExists = async (filename: string) => {
-        try {
-          await fs.unlink(filename);
-          removedPaths.push(filename);
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-            throw error;
-          }
-        }
-      };
-
-      await deleteIfExists(dbPath);
-      await deleteIfExists(`${dbPath}-wal`);
-      await deleteIfExists(`${dbPath}-shm`);
-
-      if (opts.dropConfig) {
-        await deleteIfExists(configPath);
-      }
-
-      const status = await getDbStatus(profile);
-      output(
-        {
-          profile,
-          removedPaths,
-          droppedConfig: Boolean(opts.dropConfig),
-          status: {
-            enabled: status.enabled,
-            path: status.path,
-            exists: status.exists,
-            messageCount: status.messageCount,
-            threadCount: status.threadCount,
-            groupCount: status.groupCount,
-            userCount: status.userCount,
-          },
-        },
-        Boolean(opts.json),
-      );
+      output(await dbReset(await cliContext(command), { dropConfig: opts.dropConfig }), Boolean(opts.json));
     }),
   );
 
@@ -806,31 +761,7 @@ dbCmd
   .description("Show DB status for the active profile")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      const config = await readDbConfig(profile);
-      const status = await getDbStatus(profile);
-      const syncRows = await listSyncState({ profile });
-      output(
-        {
-          profile,
-          enabled: status.enabled,
-          path: await resolveDbPath(profile),
-          exists: status.exists,
-          configuredPath: config.path ?? null,
-          messageCount: status.messageCount,
-          threadCount: status.threadCount,
-          groupCount: status.groupCount,
-          userCount: status.userCount,
-          syncStates: {
-            total: syncRows.length,
-            synced: syncRows.filter((row) => row.status === "synced").length,
-            errors: syncRows.filter((row) => row.status === "error").length,
-          },
-          lastMessageAtMs: status.lastMessageAtMs ?? null,
-          updatedAt: status.updatedAt ?? null,
-        },
-        Boolean(opts.json),
-      );
+      output(await dbStatus(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -842,12 +773,7 @@ dbMe
   .description("Show stored self profile info")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      const row = await getSelfProfile(profile);
-      if (!row?.info) {
-        throw new Error("No stored self profile in DB. Run `openzca db sync` first.");
-      }
-      output(row.info, Boolean(opts.json));
+      output(await dbMeInfo(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -855,13 +781,8 @@ dbMe
   .command("id")
   .description("Show stored self user ID")
   .action(
-    wrapAction(async (command: Command) => {
-      const profile = await currentProfile(command);
-      const row = await getSelfProfile(profile);
-      if (!row?.userId) {
-        throw new Error("No stored self profile in DB. Run `openzca db sync` first.");
-      }
-      console.log(row.userId);
+    wrapAction(async (_opts: unknown, command: Command) => {
+      console.log((await dbMeId(await cliContext(command))).userId);
     }),
   );
 
@@ -873,8 +794,7 @@ dbGroup
   .description("List groups stored in the local DB")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      output(await listGroups(profile), Boolean(opts.json));
+      output(await dbGroupList(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -884,12 +804,7 @@ dbGroup
   .description("Show stored info for a group")
   .action(
     wrapAction(async (groupId: string, opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      const row = await getThreadInfo({ profile, threadId: groupId, threadType: "group" });
-      if (!row) {
-        throw new Error(`Group not found in DB: ${groupId}`);
-      }
-      output(row, Boolean(opts.json));
+      output(await dbGroupInfo(await cliContext(command), { groupId }), Boolean(opts.json));
     }),
   );
 
@@ -899,8 +814,7 @@ dbGroup
   .description("List stored members for a group")
   .action(
     wrapAction(async (groupId: string, opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      output(await listThreadMembers({ profile, threadId: groupId }), Boolean(opts.json));
+      output(await dbGroupMembers(await cliContext(command), { groupId }), Boolean(opts.json));
     }),
   );
 
@@ -918,37 +832,10 @@ dbGroup
   .action(
     wrapAction(async (
       groupId: string,
-      opts: {
-        since?: string;
-        from?: string;
-        until?: string;
-        to?: string;
-        limit?: string;
-        all?: boolean;
-        oldestFirst?: boolean;
-        json?: boolean;
-      },
+      opts: MessageQueryInput & { json?: boolean },
       command: Command,
     ) => {
-      const profile = await currentProfile(command);
-      const { sinceMs, untilMs, limit, newestFirst } = resolveMessageQueryOptions(opts);
-      const rows = await listMessages({
-        profile,
-        threadId: groupId,
-        threadType: "group",
-        sinceMs,
-        untilMs,
-        limit,
-        newestFirst,
-      });
-      output(
-        {
-          groupId,
-          count: rows.length,
-          messages: rows,
-        },
-        Boolean(opts.json),
-      );
+      output(await dbGroupMessages(await cliContext(command), { ...opts, groupId }), Boolean(opts.json));
     }),
   );
 
@@ -962,45 +849,30 @@ function registerDbContactQueryCommand(params: {
     .option("-j, --json", "JSON output")
     .description(`List ${params.label} stored in the local DB`)
     .action(
-      wrapAction(async (opts: { json?: boolean }, command: Command) => {
-        const profile = await currentProfile(command);
-        const rows = params.relationship === "friend"
-          ? await listFriends(profile)
-          : await listContacts({ profile });
-        output(rows, Boolean(opts.json));
+    wrapAction(async (opts: { json?: boolean }, command: Command) => {
+        output(await dbContactList(await cliContext(command), params), Boolean(opts.json));
       }),
-    );
+  );
 
   params.command
     .command("find <query>")
     .option("-j, --json", "JSON output")
     .description(`Find stored ${params.label} by ID or name`)
     .action(
-      wrapAction(async (query: string, opts: { json?: boolean }, command: Command) => {
-        const profile = await currentProfile(command);
-        const rows = params.relationship === "friend"
-          ? await findFriends({ profile, query })
-          : await findContacts({ profile, query });
-        output(rows, Boolean(opts.json));
+    wrapAction(async (query: string, opts: { json?: boolean }, command: Command) => {
+        output(await dbContactFind(await cliContext(command), params, { query }), Boolean(opts.json));
       }),
-    );
+  );
 
   params.command
     .command("info <userId>")
     .option("-j, --json", "JSON output")
     .description(`Show stored info for a ${params.label.slice(0, -1)}`)
     .action(
-      wrapAction(async (userId: string, opts: { json?: boolean }, command: Command) => {
-        const profile = await currentProfile(command);
-        const row = params.relationship === "friend"
-          ? await getFriendInfo({ profile, userId })
-          : await getContactInfo({ profile, userId });
-        if (!row) {
-          throw new Error(`${params.label.slice(0, -1).replace(/^./, (value) => value.toUpperCase())} not found in DB: ${userId}`);
-        }
-        output(row, Boolean(opts.json));
+    wrapAction(async (userId: string, opts: { json?: boolean }, command: Command) => {
+        output(await dbContactInfo(await cliContext(command), params, { userId }), Boolean(opts.json));
       }),
-    );
+  );
 
   params.command
     .command("messages <userId>")
@@ -1016,43 +888,11 @@ function registerDbContactQueryCommand(params: {
   .action(
     wrapAction(async (
       userId: string,
-      opts: {
-        since?: string;
-        from?: string;
-        until?: string;
-        to?: string;
-        limit?: string;
-        all?: boolean;
-        oldestFirst?: boolean;
-        json?: boolean;
-      },
+      opts: MessageQueryInput & { json?: boolean },
       command: Command,
     ) => {
-      const profile = await currentProfile(command);
-      const { sinceMs, untilMs, limit, newestFirst } = resolveMessageQueryOptions(opts);
-      const contact = params.relationship === "friend"
-        ? await getFriendInfo({ profile, userId })
-        : await getContactInfo({ profile, userId });
-      const threadId =
-        contact && typeof contact.chatId === "string" && contact.chatId.trim()
-          ? contact.chatId
-          : userId;
-      const rows = await listMessages({
-        profile,
-        threadId,
-        threadType: "user",
-        sinceMs,
-        untilMs,
-        limit,
-        newestFirst,
-      });
       output(
-        {
-          userId,
-          chatId: threadId,
-          count: rows.length,
-          messages: rows,
-        },
+        await dbContactMessages(await cliContext(command), params, { ...opts, userId }),
         Boolean(opts.json),
       );
     }),
@@ -1082,8 +922,7 @@ dbChat
   .description("List chats stored in the local DB")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      output(await listChats(profile), shouldOutputJson(opts));
+      output(await dbChatList(await cliContext(command)), shouldOutputJson(opts));
     }),
   );
 
@@ -1098,16 +937,7 @@ dbChat
       opts: { group?: boolean; json?: boolean },
       command: Command,
     ) => {
-      const profile = await currentProfile(command);
-      const row = await getThreadInfo({
-        profile,
-        threadId: chatId,
-        threadType: opts.group ? "group" : undefined,
-      });
-      if (!row) {
-        throw new Error(`Chat not found in DB: ${chatId}`);
-      }
-      output(row, shouldOutputJson(opts));
+      output(await dbChatInfo(await cliContext(command), { chatId, group: opts.group }), shouldOutputJson(opts));
     }),
   );
 
@@ -1126,40 +956,10 @@ dbChat
   .action(
     wrapAction(async (
       chatId: string,
-      opts: {
-        group?: boolean;
-        since?: string;
-        from?: string;
-        until?: string;
-        to?: string;
-        limit?: string;
-        all?: boolean;
-        oldestFirst?: boolean;
-        json?: boolean;
-      },
+      opts: MessageQueryInput & { group?: boolean; json?: boolean },
       command: Command,
     ) => {
-      const profile = await currentProfile(command);
-      const threadType = await resolveStoredChatThreadType(profile, chatId, opts.group);
-      const { sinceMs, untilMs, limit, newestFirst } = resolveMessageQueryOptions(opts);
-      const rows = await listMessages({
-        profile,
-        threadId: chatId,
-        threadType,
-        sinceMs,
-        untilMs,
-        limit,
-        newestFirst,
-      });
-      output(
-        {
-          chatId,
-          threadType,
-          count: rows.length,
-          messages: rows,
-        },
-        shouldOutputJson(opts),
-      );
+      output(await dbChatMessages(await cliContext(command), { ...opts, chatId }), shouldOutputJson(opts));
     }),
   );
 
@@ -1171,12 +971,7 @@ dbMessage
   .description("Read one stored message by msgId, cliMsgId, or internal uid")
   .action(
     wrapAction(async (id: string, opts: { json?: boolean }, command: Command) => {
-      const profile = await currentProfile(command);
-      const row = await getMessageById({ profile, id });
-      if (!row) {
-        throw new Error(`Message not found in DB: ${id}`);
-      }
-      output(row, Boolean(opts.json));
+      output(await dbMessageGet(await cliContext(command), { id }), Boolean(opts.json));
     }),
   );
 
@@ -1188,16 +983,9 @@ dbSync
   .option("-j, --json", "JSON output")
   .action(
     wrapAction(async (opts: { count: string; json?: boolean }, command: Command) => {
-      const count = resolveSyncWindowCount(opts.count);
-      const progress = createSyncProgressReporter();
-      const summary = await runDbSync({
-        ...(await requireApi(command)),
-        command,
-        mode: "all",
-        count,
-        progress,
-      });
-      output(summary, Boolean(opts.json));
+      const count = String(resolveSyncWindowCount(opts.count));
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
+      output(await runDbSyncOp(ctx, { mode: "all", count }), Boolean(opts.json));
     }),
   );
 
@@ -1208,9 +996,9 @@ dbSync
   .description("Sync full group history, friend directory, and recent DM/chat windows")
   .action(
     wrapAction(async (_opts: { count: string; json?: boolean }, command: Command) => {
-      const count = resolveSyncWindowCount(readCliOptionValue(["--count", "-n"]));
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({ ...(await requireApi(command)), command, mode: "all", count, progress: createSyncProgressReporter() }),
+        await runDbSyncOp(ctx, { mode: "all", count: readCliOptionValue(["--count", "-n"]) }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1222,8 +1010,9 @@ dbSync
   .description("Sync group directory, members, and full group history")
   .action(
     wrapAction(async (_opts: { json?: boolean }, command: Command) => {
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({ ...(await requireApi(command)), command, mode: "groups", count: 0, progress: createSyncProgressReporter() }),
+        await runDbSyncOp(ctx, { mode: "groups" }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1235,8 +1024,9 @@ dbSync
   .description("Sync friend directory only")
   .action(
     wrapAction(async (_opts: { json?: boolean }, command: Command) => {
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({ ...(await requireApi(command)), command, mode: "friends", count: 0, progress: createSyncProgressReporter() }),
+        await runDbSyncOp(ctx, { mode: "friends" }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1249,9 +1039,9 @@ dbSync
   .description("Sync discoverable chat windows (DM/chat sync is best-effort)")
   .action(
     wrapAction(async (_opts: { count: string; json?: boolean }, command: Command) => {
-      const count = resolveSyncWindowCount(readCliOptionValue(["--count", "-n"]));
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({ ...(await requireApi(command)), command, mode: "chats", count, progress: createSyncProgressReporter() }),
+        await runDbSyncOp(ctx, { mode: "chats", count: readCliOptionValue(["--count", "-n"]) }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1263,15 +1053,9 @@ dbSync
   .description("Sync one group with full group history")
   .action(
     wrapAction(async (groupId: string, _opts: { json?: boolean }, command: Command) => {
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({
-          ...(await requireApi(command)),
-          command,
-          mode: "group",
-          count: 0,
-          groupId,
-          progress: createSyncProgressReporter(),
-        }),
+        await runDbSyncOp(ctx, { mode: "group", groupId }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1284,16 +1068,9 @@ dbSync
   .description("Sync one chat (best-effort for direct-message history)")
   .action(
     wrapAction(async (chatId: string, _opts: { count: string; json?: boolean }, command: Command) => {
-      const count = resolveSyncWindowCount(readCliOptionValue(["--count", "-n"]));
+      const ctx = await cliContext(command, { progress: createSyncProgressReporter() });
       output(
-        await runDbSync({
-          ...(await requireApi(command)),
-          command,
-          mode: "chat",
-          count,
-          threadId: chatId,
-          progress: createSyncProgressReporter(),
-        }),
+        await runDbSyncOp(ctx, { mode: "chat", chatId, count: readCliOptionValue(["--count", "-n"]) }),
         readCliFlag(["--json", "-j"]),
       );
     }),
@@ -1315,115 +1092,7 @@ msg
       opts: { group?: boolean; raw?: boolean; replyId?: string; replyMessage?: string },
       command: Command,
     ) => {
-      const { api, profile } = await requireApi(command);
-      const threadType = asThreadType(opts.group);
-      const textPayload = await buildTextSendPayload({
-        message,
-        raw: opts.raw,
-        threadType,
-        threadId,
-        listGroupMembers: threadType === ThreadType.Group ? (groupId) => listGroupMentionMembers(api, groupId) : undefined,
-      });
-      const quote = await resolveSendReplyQuote({
-        profile,
-        api,
-        threadId,
-        threadType,
-        replyId: opts.replyId,
-        replyMessage: opts.replyMessage,
-      });
-      const payload =
-        quote || typeof textPayload !== "string"
-          ? {
-              ...(typeof textPayload === "string" ? { msg: textPayload } : textPayload),
-              ...(quote ? { quote } : {}),
-            }
-          : textPayload;
-
-      const deliveryPlan = planTextSendPayloadsForDelivery({
-        payload: textPayload,
-        threadType,
-        threadId,
-        maxMessageLength: parsePositiveIntFromEnv(
-          "OPENZCA_TEXT_MESSAGE_MAX_LENGTH",
-          ZALO_TEXT_MESSAGE_MAX_LENGTH,
-        ),
-        maxRequestParamsLengthEstimate: parsePositiveIntFromEnv(
-          "OPENZCA_TEXT_REQUEST_PARAMS_MAX_ESTIMATE",
-          ZALO_TEXT_REQUEST_PARAMS_MAX_ESTIMATE,
-        ),
-      });
-      const payloadChunks = deliveryPlan.chunks;
-      const sendMessage = retrySendMethod(
-        api.sendMessage.bind(api),
-        command,
-        (_payload, targetThreadId, targetThreadType) => ({
-          kind: "msg.send",
-          threadId: targetThreadId,
-          threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-        }),
-      );
-      const responses: Array<Awaited<ReturnType<typeof api.sendMessage>>> = [];
-      const sentPayloads: Array<typeof payload> = [];
-      for (let index = 0; index < payloadChunks.length; index += 1) {
-        const chunk = payloadChunks[index];
-        const chunkPayload =
-          quote && index === 0
-            ? {
-                ...(typeof chunk === "string" ? { msg: chunk } : chunk),
-                quote,
-              }
-            : chunk;
-        sentPayloads.push(chunkPayload);
-        responses.push(await sendMessage(chunkPayload, threadId, threadType));
-      }
-
-      const response =
-        responses.length === 1
-          ? responses[0]
-          : {
-              chunked: true,
-              chunkCount: responses.length,
-              msgId: responses
-                .at(-1)
-                ?.message?.msgId
-                ?.toString(),
-              response: responses,
-            };
-
-      output(response, false);
-      if (await shouldWriteToDb(profile)) {
-        scheduleDbWrite(profile, command, "msg.send.db.persist_error", async () => {
-          if (payloadChunks.length === 1) {
-            await persistOutgoingMessageBestEffort({
-              profile,
-              api,
-              threadId,
-              group: opts.group,
-              text: message,
-              msgType: "text",
-              response,
-              rawPayload: payload,
-            });
-            return;
-          }
-
-          for (let index = 0; index < payloadChunks.length; index += 1) {
-            const chunk = sentPayloads[index];
-            const chunkText = typeof chunk === "string" ? chunk : chunk.msg;
-            await persistOutgoingMessageBestEffort({
-              profile,
-              api,
-              threadId,
-              group: opts.group,
-              text: chunkText,
-              msgType: "text",
-              response: responses[index],
-              rawPayload: chunk,
-            });
-          }
-        });
-      }
+      output(await msgSend(await cliContext(command), { ...opts, threadId, message }), false);
     }),
   );
 
@@ -1474,79 +1143,7 @@ msg
         opts: { url?: string[]; message?: string; group?: boolean },
         command: Command,
       ) => {
-        const { api, profile } = await requireApi(command);
-        const sendMessage = retrySendMethod(
-          api.sendMessage.bind(api),
-          command,
-          (payload, targetThreadId, targetThreadType) => ({
-            kind: "msg.image",
-            threadId: targetThreadId,
-            threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-            attachmentCount:
-              payload && typeof payload === "object" && Array.isArray((payload as { attachments?: unknown[] }).attachments)
-                ? (payload as { attachments: unknown[] }).attachments.length
-                : undefined,
-          }),
-        );
-
-        const normalizedFile = file ? normalizeMediaInput(file) : undefined;
-        const files = [normalizedFile, ...normalizeInputList(opts.url)].filter(Boolean) as string[];
-        const urlInputs = files.filter((entry) => isHttpUrl(entry));
-        const localInputs = files.filter((entry) => !isHttpUrl(entry));
-        writeDebugLine(
-          "msg.image.inputs",
-          {
-            threadId,
-            isGroup: Boolean(opts.group),
-            localInputs,
-            urlInputs,
-          },
-          command,
-        );
-
-        const downloaded = await downloadUrlsToTempFiles(urlInputs);
-        try {
-          const attachments = [...localInputs, ...downloaded.files];
-          if (attachments.length === 0) {
-            throw new Error("Provide at least one image file or --url.");
-          }
-          await assertFilesExist(attachments);
-
-          const response = await sendMessage(
-            {
-              msg: opts.message ?? "",
-              attachments,
-            },
-            threadId,
-            asThreadType(opts.group),
-          );
-
-          output(response, false);
-          if (await shouldWriteToDb(profile)) {
-            scheduleDbWrite(profile, command, "msg.image.db.persist_error", async () => {
-              await persistOutgoingMessageBestEffort({
-                profile,
-                api,
-                threadId,
-                group: opts.group,
-                text: opts.message ?? "",
-                msgType: "image",
-                response,
-                rawPayload: {
-                  msg: opts.message ?? "",
-                  attachments,
-                },
-                media: attachments.map((item) => ({
-                  mediaKind: "image",
-                  mediaPath: isHttpUrl(item) ? undefined : item,
-                  mediaUrl: isHttpUrl(item) ? item : undefined,
-                })),
-              });
-            });
-          }
-        } finally {
-          await downloaded.cleanup();
-        }
+        output(await msgImage(await cliContext(command), { ...opts, threadId, file }), false);
       },
     ),
   );
@@ -1566,186 +1163,7 @@ msg
         opts: { url?: string[]; message?: string; group?: boolean; thumbnail?: string },
         command: Command,
       ) => {
-        const { api, profile } = await requireApi(command);
-        const threadType = asThreadType(opts.group);
-        const sendMessage = retrySendMethod(
-          api.sendMessage.bind(api),
-          command,
-          (payload, targetThreadId, targetThreadType) => ({
-            kind: "msg.video.fallback",
-            threadId: targetThreadId,
-            threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-            attachmentCount:
-              payload && typeof payload === "object" && Array.isArray((payload as { attachments?: unknown[] }).attachments)
-                ? (payload as { attachments: unknown[] }).attachments.length
-                : undefined,
-          }),
-        );
-
-        const normalizedFile = file ? normalizeMediaInput(file) : undefined;
-        const files = [normalizedFile, ...normalizeInputList(opts.url)].filter(Boolean) as string[];
-        const urlInputs = files.filter((entry) => isHttpUrl(entry));
-        const localInputs = files.filter((entry) => !isHttpUrl(entry));
-        const normalizedThumbnail = opts.thumbnail ? normalizeMediaInput(opts.thumbnail) : undefined;
-        const thumbnailUrlInputs =
-          normalizedThumbnail && isHttpUrl(normalizedThumbnail) ? [normalizedThumbnail] : [];
-        const thumbnailLocalPath =
-          normalizedThumbnail && !isHttpUrl(normalizedThumbnail) ? normalizedThumbnail : undefined;
-        writeDebugLine(
-          "msg.video.inputs",
-          {
-            threadId,
-            isGroup: Boolean(opts.group),
-            localInputs,
-            urlInputs,
-            thumbnail: normalizedThumbnail,
-          },
-          command,
-        );
-
-        const downloaded = await downloadUrlsToTempFiles(urlInputs);
-        const downloadedThumbnail = await downloadUrlsToTempFiles(thumbnailUrlInputs);
-        try {
-          const attachments = [...localInputs, ...downloaded.files];
-          if (attachments.length === 0) {
-            throw new Error("Provide at least one video file or --url.");
-          }
-          await assertFilesExist(attachments);
-          if (thumbnailLocalPath) {
-            await assertFilesExist([thumbnailLocalPath]);
-          }
-
-          const enforceSingleOwner = parseBooleanFromEnv("OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER", true);
-          if (enforceSingleOwner) {
-            const owner = await readActiveListenerOwner(profile);
-            if (owner && owner.pid !== process.pid) {
-              throw new Error(
-                `Active listener owner detected for profile "${profile}" (pid ${owner.pid}), ` +
-                  "but video upload IPC is unavailable. Restart `openzca listen` with latest version " +
-                  "or set OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER=0 to allow fallback listener startup.",
-              );
-            }
-          }
-
-          const ffmpegAvailable = await isFfmpegAvailable();
-          const videoPlan = planVideoSendMode({
-            files: attachments,
-            ffmpegAvailable,
-          });
-
-          if (videoPlan.mode === "native") {
-            const thumbnailPath = thumbnailLocalPath ?? downloadedThumbnail.files[0];
-            try {
-              const response = await withUploadListener(api, command, async () =>
-                sendNativeVideo({
-                  api,
-                  threadId,
-                  threadType,
-                  videoPath: attachments[0],
-                  message: opts.message,
-                  thumbnailPath,
-                }),
-              );
-
-              writeDebugLine(
-                "msg.video.native.success",
-                {
-                  threadId,
-                  isGroup: Boolean(opts.group),
-                  videoPath: attachments[0],
-                  thumbnailPath: thumbnailPath ?? null,
-                },
-                command,
-              );
-              output(response, false);
-              if (await shouldWriteToDb(profile)) {
-                scheduleDbWrite(profile, command, "msg.video.db.persist_error", async () => {
-                  await persistOutgoingMessageBestEffort({
-                    profile,
-                    api,
-                    threadId,
-                    group: opts.group,
-                    text: opts.message ?? "",
-                    msgType: "video",
-                    response,
-                    rawPayload: {
-                      msg: opts.message ?? "",
-                      videoPath: attachments[0],
-                      thumbnailPath: thumbnailPath ?? null,
-                    },
-                    media: [
-                      {
-                        mediaKind: "video",
-                        mediaPath: attachments[0],
-                      },
-                    ],
-                  });
-                });
-              }
-              return;
-            } catch (error) {
-              writeDebugLine(
-                "msg.video.native.failed",
-                {
-                  threadId,
-                  isGroup: Boolean(opts.group),
-                  videoPath: attachments[0],
-                  thumbnailPath: thumbnailPath ?? null,
-                  message: error instanceof Error ? error.message : String(error),
-                },
-                command,
-              );
-            }
-          } else {
-            writeDebugLine(
-              "msg.video.native.skipped",
-              {
-                threadId,
-                isGroup: Boolean(opts.group),
-                reason: videoPlan.reason,
-              },
-              command,
-            );
-          }
-
-          const response = await withUploadListener(api, command, async () =>
-            sendMessage(
-              {
-                msg: opts.message ?? "",
-                attachments,
-              },
-              threadId,
-              threadType,
-            ),
-          );
-
-          output(response, false);
-          if (await shouldWriteToDb(profile)) {
-            scheduleDbWrite(profile, command, "msg.video.db.persist_error", async () => {
-              await persistOutgoingMessageBestEffort({
-                profile,
-                api,
-                threadId,
-                group: opts.group,
-                text: opts.message ?? "",
-                msgType: "video",
-                response,
-                rawPayload: {
-                  msg: opts.message ?? "",
-                  attachments,
-                },
-                media: attachments.map((item) => ({
-                  mediaKind: "video",
-                  mediaPath: isHttpUrl(item) ? undefined : item,
-                  mediaUrl: isHttpUrl(item) ? item : undefined,
-                })),
-              });
-            });
-          }
-        } finally {
-          await downloaded.cleanup();
-          await downloadedThumbnail.cleanup();
-        }
+        output(await msgVideo(await cliContext(command), { ...opts, threadId, file }), false);
       },
     ),
   );
@@ -1763,142 +1181,7 @@ msg
         opts: { url?: string[]; group?: boolean },
         command: Command,
       ) => {
-        const { api, profile } = await requireApi(command);
-        const type = asThreadType(opts.group);
-        const sendVoice = retrySendMethod(
-          api.sendVoice.bind(api),
-          command,
-          (_payload, targetThreadId, targetThreadType) => ({
-            kind: "msg.voice",
-            threadId: targetThreadId,
-            threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-          }),
-        );
-
-        const normalizedFile = file ? normalizeMediaInput(file) : undefined;
-        const files = [normalizedFile, ...normalizeInputList(opts.url)].filter(Boolean) as string[];
-        if (files.length === 0) {
-          throw new Error("Provide a voice file or --url.");
-        }
-
-        const urlInputs = files.filter((entry) => isHttpUrl(entry));
-        const localInputs = files.filter((entry) => !isHttpUrl(entry));
-        const publishCommand = getVoicePublishCommandFromEnv();
-        const ffmpegAvailable =
-          localInputs.length > 0 && publishCommand ? await isFfmpegAvailable() : false;
-        const usePublishFlow =
-          localInputs.length > 0 && Boolean(publishCommand) && ffmpegAvailable;
-        writeDebugLine(
-          "msg.voice.inputs",
-          {
-            threadId,
-            isGroup: Boolean(opts.group),
-            localInputs,
-            urlInputs,
-            publishConfigured: Boolean(publishCommand),
-            ffmpegAvailable: localInputs.length > 0 ? ffmpegAvailable : undefined,
-            mode: usePublishFlow ? "publish" : "legacy",
-          },
-          command,
-        );
-        await assertFilesExist(localInputs);
-
-        const publishedLocals: Array<{ mediaPath: string; mediaUrl: string }> = [];
-        let uploadedLocals: Awaited<ReturnType<API["uploadAttachment"]>> = [];
-
-        if (usePublishFlow) {
-          for (const localInput of localInputs) {
-            const normalized = await normalizeVoiceForPublish(localInput);
-            try {
-              const mediaUrl = await publishVoiceFile(publishCommand!, normalized.path);
-              publishedLocals.push({
-                mediaPath: localInput,
-                mediaUrl,
-              });
-            } finally {
-              await normalized.cleanup();
-            }
-          }
-        } else if (localInputs.length > 0) {
-          uploadedLocals = await withUploadListener(api, command, async () =>
-            api.uploadAttachment(localInputs, threadId, type),
-          );
-        }
-
-        const pendingPublished = [...publishedLocals];
-        const pendingUploaded = [...uploadedLocals];
-        const outboundVoices: Array<{
-          mediaPath?: string;
-          mediaUrl: string;
-          rawJson?: string;
-        }> = [];
-
-        for (const entry of files) {
-          if (isHttpUrl(entry)) {
-            outboundVoices.push({
-              mediaUrl: entry,
-            });
-            continue;
-          }
-
-          if (usePublishFlow) {
-            const nextPublished = pendingPublished.shift();
-            if (!nextPublished) {
-              throw new Error(`Voice publish flow lost local file mapping for: ${entry}`);
-            }
-            outboundVoices.push(nextPublished);
-            continue;
-          }
-
-          const nextUploaded = pendingUploaded.shift();
-          if (!nextUploaded) {
-            throw new Error(`Voice upload flow lost local file mapping for: ${entry}`);
-          }
-          if (nextUploaded.fileType === "others" || nextUploaded.fileType === "video") {
-            outboundVoices.push({
-              mediaPath: entry,
-              mediaUrl: nextUploaded.fileUrl,
-              rawJson: JSON.stringify(nextUploaded),
-            });
-          }
-        }
-
-        if (outboundVoices.length === 0) {
-          throw new Error(
-            "No valid voice attachment generated. Use an audio file (e.g. .aac, .mp3, .m4a, .wav, .ogg).",
-          );
-        }
-
-        const results: unknown[] = [];
-        for (const item of outboundVoices) {
-          results.push(await sendVoice({ voiceUrl: item.mediaUrl }, threadId, type));
-        }
-
-        output(results, false);
-        if (await shouldWriteToDb(profile)) {
-          scheduleDbWrite(profile, command, "msg.voice.db.persist_error", async () => {
-            await persistOutgoingMessageBestEffort({
-              profile,
-              api,
-              threadId,
-              group: opts.group,
-              msgType: "voice",
-              response: results,
-              rawPayload: {
-                mode: usePublishFlow ? "publish" : "legacy",
-                directUrls: urlInputs,
-                published: publishedLocals,
-                uploaded: uploadedLocals,
-              },
-              media: outboundVoices.map((item) => ({
-                mediaKind: "voice",
-                mediaPath: item.mediaPath,
-                mediaUrl: item.mediaUrl,
-                rawJson: item.rawJson,
-              })),
-            });
-          });
-        }
+        output(await msgVoice(await cliContext(command), { ...opts, threadId, file }), false);
       },
     ),
   );
@@ -1909,29 +1192,8 @@ msg
   .description("Send a sticker by sticker ID")
   .action(
     wrapAction(
-      async (
-        threadId: string,
-        stickerId: string,
-        opts: { group?: boolean },
-        command: Command,
-      ) => {
-        const { api } = await requireApi(command);
-        const details = await api.getStickersDetail(Number(stickerId));
-        const first = details[0];
-        if (!first) {
-          throw new Error(`Sticker ${stickerId} not found.`);
-        }
-
-        const response = await api.sendSticker(
-          {
-            id: Number(first.id),
-            cateId: Number(first.cateId),
-            type: Number(first.type),
-          },
-          threadId,
-          asThreadType(opts.group),
-        );
-        output(response, false);
+      async (threadId: string, stickerId: string, opts: { group?: boolean }, command: Command) => {
+        output(await msgSticker(await cliContext(command), { ...opts, threadId, stickerId }), false);
       },
     ),
   );
@@ -1942,32 +1204,7 @@ msg
   .description("Send link")
   .action(
     wrapAction(async (threadId: string, url: string, opts: { group?: boolean }, command: Command) => {
-      const { api, profile } = await requireApi(command);
-      const sendLink = retrySendMethod(
-        api.sendLink.bind(api),
-        command,
-        (_payload, targetThreadId, targetThreadType) => ({
-          kind: "msg.link",
-          threadId: targetThreadId,
-          threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-        }),
-      );
-      const response = await sendLink({ link: url }, threadId, asThreadType(opts.group));
-      output(response, false);
-      if (await shouldWriteToDb(profile)) {
-        scheduleDbWrite(profile, command, "msg.link.db.persist_error", async () => {
-          await persistOutgoingMessageBestEffort({
-            profile,
-            api,
-            threadId,
-            group: opts.group,
-            text: url,
-            msgType: "link",
-            response,
-            rawPayload: { link: url },
-          });
-        });
-      }
+      output(await msgLink(await cliContext(command), { ...opts, threadId, url }), false);
     }),
   );
 
@@ -1977,19 +1214,8 @@ msg
   .description("Send contact card")
   .action(
     wrapAction(
-      async (
-        threadId: string,
-        contactId: string,
-        opts: { group?: boolean },
-        command: Command,
-      ) => {
-        const { api } = await requireApi(command);
-        const response = await api.sendCard(
-          { userId: contactId },
-          threadId,
-          asThreadType(opts.group),
-        );
-        output(response, false);
+      async (threadId: string, contactId: string, opts: { group?: boolean }, command: Command) => {
+        output(await msgCard(await cliContext(command), { ...opts, threadId, contactId }), false);
       },
     ),
   );
@@ -2008,16 +1234,10 @@ msg
         opts: { group?: boolean },
         command: Command,
       ) => {
-        const { api } = await requireApi(command);
-        const response = await api.addReaction(parseReaction(reaction), {
-          data: {
-            msgId,
-            cliMsgId,
-          },
-          threadId,
-          type: asThreadType(opts.group),
-        });
-        output(response, false);
+        output(
+          await msgReact(await cliContext(command), { ...opts, msgId, cliMsgId, threadId, reaction }),
+          false,
+        );
       },
     ),
   );
@@ -2028,13 +1248,7 @@ msg
   .description("Send typing event")
   .action(
     wrapAction(async (threadId: string, opts: { group?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.sendTypingEvent(
-        threadId,
-        asThreadType(opts.group),
-        DestType.User,
-      );
-      output(response, false);
+      output(await msgTyping(await cliContext(command), { ...opts, threadId }), false);
     }),
   );
 
@@ -2044,19 +1258,8 @@ msg
   .description("Forward text to multiple targets")
   .action(
     wrapAction(
-      async (
-        message: string,
-        targets: string[],
-        opts: { group?: boolean },
-        command: Command,
-      ) => {
-        const { api } = await requireApi(command);
-        const response = await api.forwardMessage(
-          { message },
-          targets,
-          asThreadType(opts.group),
-        );
-        output(response, false);
+      async (message: string, targets: string[], opts: { group?: boolean }, command: Command) => {
+        output(await msgForward(await cliContext(command), { ...opts, message, targets }), false);
       },
     ),
   );
@@ -2076,20 +1279,10 @@ msg
         opts: { group?: boolean; onlyMe?: boolean },
         command: Command,
       ) => {
-        const { api } = await requireApi(command);
-        const response = await api.deleteMessage(
-          {
-            data: {
-              msgId,
-              cliMsgId,
-              uidFrom,
-            },
-            threadId,
-            type: asThreadType(opts.group),
-          },
-          Boolean(opts.onlyMe),
+        output(
+          await msgDelete(await cliContext(command), { ...opts, msgId, cliMsgId, uidFrom, threadId }),
+          false,
         );
-        output(response, false);
       },
     ),
   );
@@ -2100,23 +1293,8 @@ msg
   .description("Recall your sent message")
   .action(
     wrapAction(
-      async (
-        msgId: string,
-        cliMsgId: string,
-        threadId: string,
-        opts: { group?: boolean },
-        command: Command,
-      ) => {
-        const { api } = await requireApi(command);
-        const response = await api.undo(
-          {
-            msgId,
-            cliMsgId,
-          },
-          threadId,
-          asThreadType(opts.group),
-        );
-        output(response, false);
+      async (msgId: string, cliMsgId: string, threadId: string, opts: { group?: boolean }, command: Command) => {
+        output(await msgUndo(await cliContext(command), { ...opts, msgId, cliMsgId, threadId }), false);
       },
     ),
   );
@@ -2135,33 +1313,8 @@ msg
         opts: { group?: boolean },
         command: Command,
       ) => {
-        const { api } = await requireApi(command);
-        const type = asThreadType(opts.group);
-        const sendMessage = retrySendMethod(
-          api.sendMessage.bind(api),
-          command,
-          (_payload, targetThreadId, targetThreadType) => ({
-            kind: "msg.edit.resend",
-            threadId: targetThreadId,
-            threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-          }),
-        );
-        const undoResponse = await api.undo(
-          {
-            msgId,
-            cliMsgId,
-          },
-          threadId,
-          type,
-        );
-        const sendResponse = await sendMessage(message, threadId, type);
         output(
-          {
-            mode: "undo+send",
-            nativeEditSupported: false,
-            undo: undoResponse,
-            send: sendResponse,
-          },
+          await msgEdit(await cliContext(command), { ...opts, msgId, cliMsgId, threadId, message }),
           false,
         );
       },
@@ -2181,114 +1334,8 @@ msg
         opts: { url?: string[]; group?: boolean },
         command: Command,
       ) => {
-        const { api, profile } = await requireApi(command);
-        const sendMessage = retrySendMethod(
-          api.sendMessage.bind(api),
-          command,
-          (payload, targetThreadId, targetThreadType) => ({
-            kind: "msg.upload",
-            threadId: targetThreadId,
-            threadType: targetThreadType === ThreadType.Group ? "group" : "user",
-            attachmentCount:
-              payload && typeof payload === "object" && Array.isArray((payload as { attachments?: unknown[] }).attachments)
-                ? (payload as { attachments: unknown[] }).attachments.length
-                : undefined,
-          }),
-        );
-        const inputs = normalizeInputList(opts.url);
-        const urlInputs = inputs.filter((entry) => isHttpUrl(entry));
-        const localInputs = inputs.filter((entry) => !isHttpUrl(entry));
-
         const [threadId, file] = arg2 ? [arg2, arg1] : [arg1, undefined];
-        const threadResolution = await resolveUploadThreadType(
-          api,
-          profile,
-          threadId,
-          opts.group,
-          command,
-        );
-        const normalizedFile = file ? normalizeMediaInput(file) : undefined;
-        const localFiles = [normalizedFile, ...localInputs].filter(Boolean) as string[];
-        writeDebugLine(
-          "msg.upload.inputs",
-          {
-            threadId,
-            explicitGroupFlag: Boolean(opts.group),
-            isGroup: threadResolution.type === ThreadType.Group,
-            threadType: threadResolution.type === ThreadType.Group ? "group" : "user",
-            threadTypeReason: threadResolution.reason,
-            localFiles,
-            urlInputs,
-          },
-          command,
-        );
-
-        const downloaded = await downloadUrlsToTempFiles(urlInputs);
-        try {
-          const attachments = [...localFiles, ...downloaded.files];
-          if (attachments.length === 0) {
-            throw new Error(
-              "Provide file and threadId (upload <file> <threadId>) or use --url.",
-            );
-          }
-          await assertFilesExist(attachments);
-
-          const ipcResult = await tryUploadViaListenerIpc(
-            profile,
-            threadId,
-            threadResolution.type,
-            attachments,
-            command,
-          );
-          if (ipcResult.handled) {
-            writeDebugLine(
-              "msg.upload.ipc.done",
-              {
-                threadId,
-                threadType: threadResolution.type === ThreadType.Group ? "group" : "user",
-              },
-              command,
-            );
-            output(ipcResult.response, false);
-            return;
-          }
-
-          writeDebugLine(
-            "msg.upload.ipc.fallback",
-            {
-              threadId,
-              threadType: threadResolution.type === ThreadType.Group ? "group" : "user",
-              reason: ipcResult.reason,
-            },
-            command,
-          );
-
-          const enforceSingleOwner = parseBooleanFromEnv("OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER", true);
-          if (enforceSingleOwner) {
-            const owner = await readActiveListenerOwner(profile);
-            if (owner && owner.pid !== process.pid) {
-              throw new Error(
-                `Active listener owner detected for profile "${profile}" (pid ${owner.pid}), ` +
-                  "but upload IPC is unavailable. Restart `openzca listen` with latest version " +
-                  "or set OPENZCA_UPLOAD_ENFORCE_SINGLE_OWNER=0 to allow fallback listener startup.",
-              );
-            }
-          }
-
-          const response = await withUploadListener(api, command, async () =>
-            sendMessage(
-              {
-                msg: "",
-                attachments,
-              },
-              threadId,
-              threadResolution.type,
-            ),
-          );
-          output(response, false);
-        } finally {
-          await downloaded.cleanup();
-        }
+        output(await msgUpload(await cliContext(command), { ...opts, threadId, file }), false);
       },
     ),
   );
@@ -2307,72 +1354,17 @@ msg
         opts: { group?: boolean; count: string; json?: boolean; source?: string },
         command: Command,
       ) => {
-        const { api, profile } = await requireApi(command);
-        const parsedCount = Number(opts.count);
-        const count = Number.isFinite(parsedCount)
-          ? Math.min(Math.max(Math.trunc(parsedCount), 1), 200)
-          : 20;
-
-        const threadType = opts.group ? ThreadType.Group : ThreadType.User;
-        const source = (opts.source ?? "live").trim().toLowerCase();
-        if (!["live", "db", "auto"].includes(source)) {
-          throw new Error("--source must be one of: live, db, auto");
-        }
-
-        let rows =
-          source === "db" || source === "auto"
-            ? await listRecentMessages({
-                profile,
-                threadId,
-                threadType: opts.group ? "group" : "user",
-                count,
-              })
-            : [];
-
-        if (source === "live" || (source === "auto" && rows.length === 0)) {
-          const messages = opts.group
-            ? await fetchRecentGroupMessagesViaApi(api, threadId, count)
-            : await fetchRecentUserMessagesViaListener(
-                api,
-                threadId,
-                count,
-              );
-          rows = messages.map((message) => ({
-            msgId: message.data.msgId,
-            cliMsgId: message.data.cliMsgId,
-            threadId: message.threadId || threadId,
-            threadType: message.type === ThreadType.Group ? "group" : "user",
-            senderId: message.data.uidFrom,
-            senderName: message.data.dName ?? "",
-            ts: message.data.ts,
-            msgType: message.data.msgType,
-            undo: {
-              msgId: message.data.msgId,
-              cliMsgId: message.data.cliMsgId,
-              threadId: message.threadId || threadId,
-              group: message.type === ThreadType.Group,
-            },
-            content:
-              typeof message.data.content === "string"
-                ? message.data.content
-                : JSON.stringify(message.data.content),
-          }));
-        }
-
+        const result = await msgRecent(await cliContext(command), {
+          threadId,
+          group: opts.group,
+          count: opts.count,
+          source: opts.source,
+        });
         if (opts.json) {
-          output(
-            {
-              threadId,
-              threadType: threadType === ThreadType.Group ? "group" : "user",
-              count: rows.length,
-              messages: rows,
-            },
-            true,
-          );
+          output(result, true);
           return;
         }
-
-        output(rows, false);
+        output(result.messages, false);
       },
     ),
   );
@@ -2383,18 +1375,7 @@ msg
   .description("Pin conversation")
   .action(
     wrapAction(async (threadId: string, opts: { group?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const type = asThreadType(opts.group);
-      const response = await api.setPinnedConversations(true, threadId, type);
-      output(
-        {
-          threadId,
-          threadType: type === ThreadType.Group ? "group" : "user",
-          pinned: true,
-          response,
-        },
-        false,
-      );
+      output(await msgPin(await cliContext(command), { ...opts, threadId, pinned: true }), false);
     }),
   );
 
@@ -2404,18 +1385,7 @@ msg
   .description("Unpin conversation")
   .action(
     wrapAction(async (threadId: string, opts: { group?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const type = asThreadType(opts.group);
-      const response = await api.setPinnedConversations(false, threadId, type);
-      output(
-        {
-          threadId,
-          threadType: type === ThreadType.Group ? "group" : "user",
-          pinned: false,
-          response,
-        },
-        false,
-      );
+      output(await msgPin(await cliContext(command), { ...opts, threadId, pinned: false }), false);
     }),
   );
 
@@ -2425,8 +1395,7 @@ msg
   .description("List pinned conversations")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.getPinConversations();
+      const response = await msgListPins(await cliContext(command));
       if (opts.json) {
         output(response, true);
         return;
@@ -2447,28 +1416,12 @@ msg
   .description("Get member/user profile info")
   .action(
     wrapAction(async (userId: string, opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.getUserInfo(userId);
+      const response = await msgMemberInfo(await cliContext(command), { userId });
       if (opts.json) {
         output(response, true);
         return;
       }
-
-      const profiles = (response.changed_profiles ?? {}) as Record<string, Record<string, unknown>>;
-      const matchedProfile =
-        profiles[userId] ??
-        profiles[`${userId}_0`] ??
-        Object.values(profiles)[0] ??
-        null;
-
-      output(
-        {
-          userId,
-          found: Boolean(matchedProfile),
-          profile: matchedProfile,
-        },
-        false,
-      );
+      output(summarizeMemberInfo(userId, response), false);
     }),
   );
 
@@ -2480,22 +1433,12 @@ group
   .description("List groups")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const groups = await buildGroupsDetailed(api);
-
+      const groups = await groupList(await cliContext(command));
       if (opts.json) {
         output(groups, true);
         return;
       }
-
-      output(
-        groups.map((item) => ({
-          groupId: item.groupId,
-          name: item.name,
-          totalMember: item.totalMember,
-          type: item.type,
-        })),
-      );
+      output(groupListRows(groups));
     }),
   );
 
@@ -2503,10 +1446,8 @@ group
   .command("info <groupId>")
   .description("Get group info")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const data = await api.getGroupInfo(groupId);
-      output(data.gridInfoMap[groupId], false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupInfo(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2516,15 +1457,7 @@ group
   .description("List group members")
   .action(
     wrapAction(async (groupId: string, opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const rows = await listGroupMemberRows(api, groupId);
-
-      if (opts.json) {
-        output(rows, true);
-        return;
-      }
-
-      output(rows, false);
+      output(await groupMembers(await cliContext(command), { groupId }), Boolean(opts.json));
     }),
   );
 
@@ -2532,13 +1465,8 @@ group
   .command("create <name> <members...>")
   .description("Create new group")
   .action(
-    wrapAction(async (name: string, members: string[], command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.createGroup({
-        name,
-        members,
-      });
-      output(response, false);
+    wrapAction(async (name: string, members: string[], _opts: unknown, command: Command) => {
+      output(await groupCreate(await cliContext(command), { name, members }), false);
     }),
   );
 
@@ -2557,23 +1485,8 @@ groupPoll
   .description("Create a poll in a group")
   .action(
     wrapAction(
-      async (
-        groupId: string,
-        opts: {
-          question?: string;
-          option?: string[];
-          multi?: boolean;
-          allowAddOption?: boolean;
-          hideVotePreview?: boolean;
-          anonymous?: boolean;
-          expireMs?: string;
-          json?: boolean;
-        },
-        command: Command,
-      ) => {
-        const pollOptions = buildCreatePollOptions(opts);
-        const { api } = await requireApi(command);
-        output(await api.createPoll(pollOptions, groupId), shouldOutputJson(opts));
+      async (groupId: string, opts: Omit<GroupPollCreateInput, "groupId"> & { json?: boolean }, command: Command) => {
+        output(await groupPollCreate(await cliContext(command), { ...opts, groupId }), shouldOutputJson(opts));
       },
     ),
   );
@@ -2584,9 +1497,7 @@ groupPoll
   .description("Get poll detail")
   .action(
     wrapAction(async (pollId: string, opts: { json?: boolean }, command: Command) => {
-      const normalizedPollId = parsePollId(pollId);
-      const { api } = await requireApi(command);
-      output(await api.getPollDetail(normalizedPollId), shouldOutputJson(opts));
+      output(await groupPollDetail(await cliContext(command), { pollId }), shouldOutputJson(opts));
     }),
   );
 
@@ -2597,19 +1508,8 @@ groupPoll
   .description("Vote on a group poll")
   .action(
     wrapAction(
-      async (
-        pollId: string,
-        opts: { option?: string[]; json?: boolean },
-        command: Command,
-      ) => {
-        const normalizedPollId = parsePollId(pollId);
-        const optionIds = parsePollOptionIds(opts.option);
-        const { api } = await requireApi(command);
-        const response = await api.votePoll(
-          normalizedPollId,
-          optionIds.length === 1 ? optionIds[0] : optionIds,
-        );
-        output(response, shouldOutputJson(opts));
+      async (pollId: string, opts: { option?: string[]; json?: boolean }, command: Command) => {
+        output(await groupPollVote(await cliContext(command), { pollId, option: opts.option }), shouldOutputJson(opts));
       },
     ),
   );
@@ -2620,9 +1520,7 @@ groupPoll
   .description("Close a poll")
   .action(
     wrapAction(async (pollId: string, opts: { json?: boolean }, command: Command) => {
-      const normalizedPollId = parsePollId(pollId);
-      const { api } = await requireApi(command);
-      output(await api.lockPoll(normalizedPollId), shouldOutputJson(opts));
+      output(await groupPollLock(await cliContext(command), { pollId }), shouldOutputJson(opts));
     }),
   );
 
@@ -2632,9 +1530,7 @@ groupPoll
   .description("Share a poll")
   .action(
     wrapAction(async (pollId: string, opts: { json?: boolean }, command: Command) => {
-      const normalizedPollId = parsePollId(pollId);
-      const { api } = await requireApi(command);
-      output(await api.sharePoll(normalizedPollId), shouldOutputJson(opts));
+      output(await groupPollShare(await cliContext(command), { pollId }), shouldOutputJson(opts));
     }),
   );
 
@@ -2642,10 +1538,8 @@ group
   .command("rename <groupId> <name>")
   .description("Rename group")
   .action(
-    wrapAction(async (groupId: string, name: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.changeGroupName(name, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, name: string, _opts: unknown, command: Command) => {
+      output(await groupRename(await cliContext(command), { groupId, name }), false);
     }),
   );
 
@@ -2653,12 +1547,8 @@ group
   .command("avatar <groupId> <file>")
   .description("Change group avatar")
   .action(
-    wrapAction(async (groupId: string, file: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const normalizedFile = normalizeMediaInput(file);
-      await assertFilesExist([normalizedFile]);
-      const response = await api.changeGroupAvatar(normalizedFile, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, file: string, _opts: unknown, command: Command) => {
+      output(await groupAvatar(await cliContext(command), { groupId, file }), false);
     }),
   );
 
@@ -2671,50 +1561,8 @@ group
   .description("Update group settings")
   .action(
     wrapAction(
-      async (
-        groupId: string,
-        opts: {
-          lockName?: boolean;
-          unlockName?: boolean;
-          signAdmin?: boolean;
-          noSignAdmin?: boolean;
-        },
-        command: Command,
-      ) => {
-        if (
-          !opts.lockName &&
-          !opts.unlockName &&
-          !opts.signAdmin &&
-          !opts.noSignAdmin
-        ) {
-          throw new Error("Provide at least one setting option.");
-        }
-
-        const { api } = await requireApi(command);
-        const current = (await api.getGroupInfo(groupId)).gridInfoMap[groupId]?.setting;
-        if (!current) {
-          throw new Error(`Group not found: ${groupId}`);
-        }
-
-        const payload = {
-          blockName: Boolean(current.blockName),
-          signAdminMsg: Boolean(current.signAdminMsg),
-          setTopicOnly: Boolean(current.setTopicOnly),
-          enableMsgHistory: Boolean(current.enableMsgHistory),
-          joinAppr: Boolean(current.joinAppr),
-          lockCreatePost: Boolean(current.lockCreatePost),
-          lockCreatePoll: Boolean(current.lockCreatePoll),
-          lockSendMsg: Boolean(current.lockSendMsg),
-          lockViewMember: Boolean(current.lockViewMember),
-        };
-
-        if (opts.lockName) payload.blockName = true;
-        if (opts.unlockName) payload.blockName = false;
-        if (opts.signAdmin) payload.signAdminMsg = true;
-        if (opts.noSignAdmin) payload.signAdminMsg = false;
-
-        const response = await api.updateGroupSettings(payload, groupId);
-        output(response, false);
+      async (groupId: string, opts: Omit<GroupSettingsInput, "groupId">, command: Command) => {
+        output(await groupSettings(await cliContext(command), { ...opts, groupId }), false);
       },
     ),
   );
@@ -2723,10 +1571,8 @@ group
   .command("add <groupId> <userIds...>")
   .description("Add users to group")
   .action(
-    wrapAction(async (groupId: string, userIds: string[], command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.addUserToGroup(userIds, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userIds: string[], _opts: unknown, command: Command) => {
+      output(await groupAddMembers(await cliContext(command), { groupId, userIds }), false);
     }),
   );
 
@@ -2734,10 +1580,8 @@ group
   .command("remove <groupId> <userIds...>")
   .description("Remove users from group")
   .action(
-    wrapAction(async (groupId: string, userIds: string[], command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.removeUserFromGroup(userIds, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userIds: string[], _opts: unknown, command: Command) => {
+      output(await groupRemoveMembers(await cliContext(command), { groupId, userIds }), false);
     }),
   );
 
@@ -2745,10 +1589,8 @@ group
   .command("add-deputy <groupId> <userId>")
   .description("Promote deputy")
   .action(
-    wrapAction(async (groupId: string, userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.addGroupDeputy(userId, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userId: string, _opts: unknown, command: Command) => {
+      output(await groupAddDeputy(await cliContext(command), { groupId, userId }), false);
     }),
   );
 
@@ -2756,10 +1598,8 @@ group
   .command("remove-deputy <groupId> <userId>")
   .description("Demote deputy")
   .action(
-    wrapAction(async (groupId: string, userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.removeGroupDeputy(userId, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userId: string, _opts: unknown, command: Command) => {
+      output(await groupRemoveDeputy(await cliContext(command), { groupId, userId }), false);
     }),
   );
 
@@ -2767,10 +1607,8 @@ group
   .command("transfer <groupId> <newOwnerId>")
   .description("Transfer ownership")
   .action(
-    wrapAction(async (groupId: string, newOwnerId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.changeGroupOwner(newOwnerId, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, newOwnerId: string, _opts: unknown, command: Command) => {
+      output(await groupTransfer(await cliContext(command), { groupId, newOwnerId }), false);
     }),
   );
 
@@ -2778,10 +1616,8 @@ group
   .command("block <groupId> <userId>")
   .description("Block member")
   .action(
-    wrapAction(async (groupId: string, userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.addGroupBlockedMember(userId, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userId: string, _opts: unknown, command: Command) => {
+      output(await groupBlock(await cliContext(command), { groupId, userId }), false);
     }),
   );
 
@@ -2789,10 +1625,8 @@ group
   .command("unblock <groupId> <userId>")
   .description("Unblock member")
   .action(
-    wrapAction(async (groupId: string, userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.removeGroupBlockedMember(userId, groupId);
-      output(response, false);
+    wrapAction(async (groupId: string, userId: string, _opts: unknown, command: Command) => {
+      output(await groupUnblock(await cliContext(command), { groupId, userId }), false);
     }),
   );
 
@@ -2800,10 +1634,8 @@ group
   .command("blocked <groupId>")
   .description("List blocked members")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const response = await api.getGroupBlockedMember({}, groupId);
-      output(response.blocked_members, false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupBlocked(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2811,9 +1643,8 @@ group
   .command("enable-link <groupId>")
   .description("Enable invite link")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.enableGroupLink(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupEnableLink(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2821,9 +1652,8 @@ group
   .command("disable-link <groupId>")
   .description("Disable invite link")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.disableGroupLink(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupDisableLink(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2831,9 +1661,8 @@ group
   .command("link-detail <groupId>")
   .description("Get invite link detail")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getGroupLinkDetail(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupLinkDetail(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2841,9 +1670,8 @@ group
   .command("join-link <linkId>")
   .description("Join by invite link")
   .action(
-    wrapAction(async (linkId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.joinGroupLink(linkId), false);
+    wrapAction(async (linkId: string, _opts: unknown, command: Command) => {
+      output(await groupJoinLink(await cliContext(command), { linkId }), false);
     }),
   );
 
@@ -2851,9 +1679,8 @@ group
   .command("pending <groupId>")
   .description("List pending member requests")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getPendingGroupMembers(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupPending(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2862,31 +1689,12 @@ group
   .description("Approve or deny pending request")
   .action(
     wrapAction(
-      async (
-        groupId: string,
-        userId: string,
-        action: string,
-        command: Command,
-      ) => {
-        const normalized = action.trim().toLowerCase();
-        if (!["approve", "deny"].includes(normalized)) {
-          throw new Error('Action must be "approve" or "deny".');
-        }
-
-        const { api } = await requireApi(command);
-        const result = await api.reviewPendingMemberRequest(
-          {
-            members: userId,
-            isApprove: normalized === "approve",
-          },
-          groupId,
-        );
-
-        const status = result[userId];
-        if (status === ReviewPendingMemberRequestStatus.SUCCESS) {
-          console.log(`${normalized} success for user ${userId}`);
+      async (groupId: string, userId: string, action: string, _opts: unknown, command: Command) => {
+        const review = await groupReview(await cliContext(command), { groupId, userId, action });
+        if (review.success) {
+          console.log(`${review.action} success for user ${userId}`);
         } else {
-          output(result, false);
+          output(review.result, false);
         }
       },
     ),
@@ -2896,9 +1704,8 @@ group
   .command("leave <groupId>")
   .description("Leave group")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.leaveGroup(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupLeave(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2906,9 +1713,8 @@ group
   .command("disperse <groupId>")
   .description("Disperse group")
   .action(
-    wrapAction(async (groupId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.disperseGroup(groupId), false);
+    wrapAction(async (groupId: string, _opts: unknown, command: Command) => {
+      output(await groupDisperse(await cliContext(command), { groupId }), false);
     }),
   );
 
@@ -2920,21 +1726,12 @@ friend
   .description("List all friends")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const friends = await api.getAllFriends();
+      const friends = await friendList(await cliContext(command));
       if (opts.json) {
         output(friends, true);
         return;
       }
-
-      output(
-        friends.map((item) => ({
-          userId: item.userId,
-          displayName: item.displayName,
-          username: item.username,
-          phone: item.phoneNumber,
-        })),
-      );
+      output(friendListRows(friends));
     }),
   );
 
@@ -2944,37 +1741,7 @@ friend
   .description("Find user by phone/username/name")
   .action(
     wrapAction(async (query: string, opts: { json?: boolean }, command: Command) => {
-      const { profile, api } = await requireApi(command);
-      let result: unknown;
-
-      if (/^\d+$/.test(query.replace(/^\+/, ""))) {
-        result = await api.findUser(query);
-      } else {
-        try {
-          const withUsernameSearch = api as unknown as {
-            findUserByUsername: (value: string) => Promise<unknown>;
-          };
-          result = await withUsernameSearch.findUserByUsername(query);
-        } catch {
-          const cache = await readCache(profile);
-          const lowered = query.toLowerCase();
-          const friends = cache.friends as Array<Record<string, string>>;
-          const matched = friends.filter((item) =>
-            [
-              item.displayName,
-              item.zaloName,
-              item.username,
-              item.userId,
-              item.phoneNumber,
-            ]
-              .filter(Boolean)
-              .some((value) => String(value).toLowerCase().includes(lowered)),
-          );
-          result = matched;
-        }
-      }
-
-      const rows = normalizeFriendLookupRows(result);
+      const { rows, raw } = await friendFind(await cliContext(command), { query });
       const shouldJson = Boolean(opts.json) || !process.stdout.isTTY;
 
       if (shouldJson) {
@@ -2987,7 +1754,7 @@ friend
         return;
       }
 
-      output(result, false);
+      output(raw, false);
     }),
   );
 
@@ -2997,33 +1764,7 @@ friend
   .description("List online friends")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      try {
-        const data = await api.getFriendOnlines();
-        output(data.onlines, Boolean(opts.json));
-      } catch (error) {
-        // zca-js may throw JSON parse error for unexpected status payloads.
-        // Fallback to active flags from friend list to keep command usable.
-        const friends = await api.getAllFriends();
-        const fallback = friends
-          .filter(
-            (friendItem) =>
-              Number(friendItem.isActive) === 1 ||
-              Number(friendItem.isActiveWeb) === 1 ||
-              Number(friendItem.isActivePC) === 1,
-          )
-          .map((friendItem) => ({
-            userId: friendItem.userId,
-            status: "online",
-            displayName: friendItem.displayName,
-            source: "fallback_active_flags",
-          }));
-
-        console.error(
-          `Warning: friend online fallback used (${error instanceof Error ? error.message : String(error)})`,
-        );
-        output(fallback, Boolean(opts.json));
-      }
+      output(await friendOnline(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3033,9 +1774,7 @@ friend
   .description("Get recommendations")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const data = await api.getFriendRecommendations();
-      output(data.recommItems, Boolean(opts.json));
+      output(await friendRecommendations(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3044,25 +1783,17 @@ friend
   .option("-m, --message <message>", "Request message", "Hello!")
   .description("Send friend request")
   .action(
-    wrapAction(
-      async (
-        userId: string,
-        opts: { message: string },
-        command: Command,
-      ) => {
-        const { api } = await requireApi(command);
-        output(await api.sendFriendRequest(opts.message, userId), false);
-      },
-    ),
+    wrapAction(async (userId: string, opts: { message: string }, command: Command) => {
+        output(await friendAdd(await cliContext(command), { userId, message: opts.message }), false);
+      }),
   );
 
 friend
   .command("accept <userId>")
   .description("Accept friend request")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.acceptFriendRequest(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendAccept(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3070,9 +1801,8 @@ friend
   .command("reject <userId>")
   .description("Reject friend request")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.rejectFriendRequest(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendReject(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3080,9 +1810,8 @@ friend
   .command("cancel <userId>")
   .description("Cancel sent friend request")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.undoFriendRequest(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendCancel(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3092,8 +1821,7 @@ friend
   .description("List sent requests")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getSentFriendRequest(), Boolean(opts.json));
+      output(await friendSent(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3101,9 +1829,8 @@ friend
   .command("request-status <userId>")
   .description("Request status for user")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getFriendRequestStatus(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendRequestStatus(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3111,9 +1838,8 @@ friend
   .command("remove <userId>")
   .description("Remove friend")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.removeFriend(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendRemove(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3121,9 +1847,8 @@ friend
   .command("alias <userId> <alias>")
   .description("Set friend alias")
   .action(
-    wrapAction(async (userId: string, alias: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.changeFriendAlias(alias, userId), false);
+    wrapAction(async (userId: string, alias: string, _opts: unknown, command: Command) => {
+      output(await friendAlias(await cliContext(command), { userId, alias }), false);
     }),
   );
 
@@ -3131,9 +1856,8 @@ friend
   .command("remove-alias <userId>")
   .description("Remove friend alias")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.removeFriendAlias(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendRemoveAlias(await cliContext(command), { userId }), false);
     }),
   );
 
@@ -3143,8 +1867,7 @@ friend
   .description("List aliases")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getAliasList(), Boolean(opts.json));
+      output(await friendAliases(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3152,9 +1875,8 @@ friend
   .command("block <userId>")
   .description("Block user")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.blockUser(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendBlock(await cliContext(command), { userId, blocked: true }), false);
     }),
   );
 
@@ -3162,9 +1884,8 @@ friend
   .command("unblock <userId>")
   .description("Unblock user")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.unblockUser(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendBlock(await cliContext(command), { userId, blocked: false }), false);
     }),
   );
 
@@ -3172,9 +1893,8 @@ friend
   .command("block-feed <userId>")
   .description("Block viewing your feed")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.blockViewFeed(true, userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendBlockFeed(await cliContext(command), { userId, blocked: true }), false);
     }),
   );
 
@@ -3182,9 +1902,8 @@ friend
   .command("unblock-feed <userId>")
   .description("Unblock viewing your feed")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.blockViewFeed(false, userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await friendBlockFeed(await cliContext(command), { userId, blocked: false }), false);
     }),
   );
 
@@ -3194,25 +1913,11 @@ friend
   .description("Get boards in conversation")
   .action(
     wrapAction(async (conversationId: string, opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getFriendBoardList(conversationId), Boolean(opts.json));
+      output(await friendBoards(await cliContext(command), { conversationId }), Boolean(opts.json));
     }),
   );
 
 const stickerCmd = program.command("sticker").description("Sticker lookup (send with msg sticker)");
-
-async function stickerSummaries(api: API, ids: number[]): Promise<StickerSummaryOut[]> {
-  if (ids.length === 0) return [];
-  const details = await api.getStickersDetail(ids);
-  const byId = new Map<number, StickerSummaryOut>();
-  for (const detail of details ?? []) {
-    const summary = stickerSummary(detail);
-    if (summary) byId.set(summary.id, summary);
-  }
-  return ids.map((id) => byId.get(id)).filter((s): s is StickerSummaryOut => Boolean(s));
-}
-
-type StickerSummaryOut = NonNullable<ReturnType<typeof stickerSummary>>;
 
 stickerCmd
   .command("search <keyword>")
@@ -3222,21 +1927,7 @@ stickerCmd
   .action(
     wrapAction(
       async (keyword: string, opts: { limit?: string; json?: boolean }, command: Command) => {
-        const limit = Math.min(100, Math.max(1, Number.parseInt(opts.limit ?? "40", 10) || 40));
-        const text = keyword.trim();
-        if (!text) throw new Error("Keyword is required.");
-        const { api } = await requireApi(command);
-        let ids: number[] = [];
-        try {
-          ids = stickerIdsOf(await api.searchSticker(text, limit));
-        } catch (error) {
-          writeDebugLine("sticker.search.fallback", { error: String(error) }, command);
-        }
-        if (ids.length === 0) {
-          ids = stickerIdsOf(await api.getStickers(text));
-        }
-        const result = await stickerSummaries(api, ids.slice(0, limit));
-        output(result, Boolean(opts.json));
+        output(await stickerSearch(await cliContext(command), { keyword, limit: opts.limit }), Boolean(opts.json));
       },
     ),
   );
@@ -3247,10 +1938,7 @@ stickerCmd
   .description("Sticker details by id: cateId, type and image urls")
   .action(
     wrapAction(async (stickerIds: string[], opts: { json?: boolean }, command: Command) => {
-      const ids = stickerIdsOf(stickerIds).slice(0, 100);
-      if (ids.length === 0) throw new Error("At least one sticker id is required.");
-      const { api } = await requireApi(command);
-      output(await stickerSummaries(api, ids), Boolean(opts.json));
+      output(await stickerDetail(await cliContext(command), { stickerIds }), Boolean(opts.json));
     }),
   );
 
@@ -3262,13 +1950,7 @@ me
   .description("Get account info")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      const outputValue = normalizeMeInfoOutput(await api.fetchAccountInfo());
-      if (opts.json) {
-        output(outputValue, true);
-        return;
-      }
-      output(outputValue, false);
+      output(await meInfo(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3276,9 +1958,8 @@ me
   .command("id")
   .description("Get own user ID")
   .action(
-    wrapAction(async (command: Command) => {
-      const { api } = await requireApi(command);
-      console.log(api.getOwnId());
+    wrapAction(async (_opts: unknown, command: Command) => {
+      console.log((await meId(await cliContext(command))).userId);
     }),
   );
 
@@ -3289,69 +1970,17 @@ me
   .option("--birthday <date>", "YYYY-MM-DD")
   .description("Update profile")
   .action(
-    wrapAction(
-      async (
-        opts: { name?: string; gender?: string; birthday?: string },
-        command: Command,
-      ) => {
-        if (!opts.name && !opts.gender && !opts.birthday) {
-          throw new Error("Provide at least one of --name, --gender, --birthday");
-        }
-
-        const { api } = await requireApi(command);
-        const currentInfo = normalizeAccountInfo(await api.fetchAccountInfo());
-        const current = currentInfo.profile;
-        const currentSdob = String(current.sdob ?? "");
-        const currentDob = Number(current.dob ?? 0);
-
-        let dob = opts.birthday;
-        if (!dob) {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(currentSdob)) {
-            dob = currentSdob;
-          } else if (currentDob && Number.isFinite(currentDob)) {
-            const ms = currentDob > 10_000_000_000 ? currentDob : currentDob * 1000;
-            dob = formatDateOnly(new Date(ms));
-          } else {
-            dob = "1970-01-01";
-          }
-        }
-
-        let gender =
-          Number(current.gender) === Gender.Female ? Gender.Female : Gender.Male;
-        if (opts.gender) {
-          const normalized = opts.gender.trim().toLowerCase();
-          if (normalized === "male") gender = Gender.Male;
-          else if (normalized === "female") gender = Gender.Female;
-          else throw new Error('Gender must be "male" or "female"');
-        }
-
-        const name =
-          opts.name ??
-          String(
-            current.displayName ?? current.zaloName ?? current.username ?? currentInfo.displayName,
-          );
-
-        const response = await api.updateProfile({
-          profile: {
-            name,
-            dob: dob as `${string}-${string}-${string}`,
-            gender,
-          },
-        });
-        output(response, false);
-      },
-    ),
+    wrapAction(async (opts: MeUpdateInput, command: Command) => {
+        output(await meUpdate(await cliContext(command), opts), false);
+      }),
   );
 
 me
   .command("avatar <file>")
   .description("Change profile avatar")
   .action(
-    wrapAction(async (file: string, command: Command) => {
-      const { api } = await requireApi(command);
-      const normalizedFile = normalizeMediaInput(file);
-      await assertFilesExist([normalizedFile]);
-      output(await api.changeAccountAvatar(normalizedFile), false);
+    wrapAction(async (file: string, _opts: unknown, command: Command) => {
+      output(await meAvatar(await cliContext(command), { file }), false);
     }),
   );
 
@@ -3361,8 +1990,7 @@ me
   .description("List avatars")
   .action(
     wrapAction(async (opts: { json?: boolean }, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.getAvatarList(), Boolean(opts.json));
+      output(await meAvatars(await cliContext(command)), Boolean(opts.json));
     }),
   );
 
@@ -3370,9 +1998,8 @@ me
   .command("delete-avatar <id>")
   .description("Delete avatar")
   .action(
-    wrapAction(async (id: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.deleteAvatar(id), false);
+    wrapAction(async (id: string, _opts: unknown, command: Command) => {
+      output(await meDeleteAvatar(await cliContext(command), { id }), false);
     }),
   );
 
@@ -3380,9 +2007,8 @@ me
   .command("reuse-avatar <id>")
   .description("Reuse previous avatar")
   .action(
-    wrapAction(async (id: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.reuseAvatar(id), false);
+    wrapAction(async (id: string, _opts: unknown, command: Command) => {
+      output(await meReuseAvatar(await cliContext(command), { id }), false);
     }),
   );
 
@@ -3390,14 +2016,8 @@ me
   .command("status <status>")
   .description("Set online status (online|offline)")
   .action(
-    wrapAction(async (status: string, command: Command) => {
-      const normalized = status.trim().toLowerCase();
-      if (!["online", "offline"].includes(normalized)) {
-        throw new Error('Status must be "online" or "offline"');
-      }
-
-      const { api } = await requireApi(command);
-      output(await api.updateActiveStatus(normalized === "online"), false);
+    wrapAction(async (status: string, _opts: unknown, command: Command) => {
+      output(await meStatus(await cliContext(command), { status }), false);
     }),
   );
 
@@ -3405,9 +2025,8 @@ me
   .command("last-online <userId>")
   .description("Get last online of a user")
   .action(
-    wrapAction(async (userId: string, command: Command) => {
-      const { api } = await requireApi(command);
-      output(await api.lastOnline(userId), false);
+    wrapAction(async (userId: string, _opts: unknown, command: Command) => {
+      output(await meLastOnline(await cliContext(command), { userId }), false);
     }),
   );
 

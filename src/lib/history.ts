@@ -1,4 +1,5 @@
 // Recent message history: group history API and the WebSocket old_messages crawl.
+import type { ListenerLike } from "./listener-ipc.js";
 import path from "node:path";
 
 import { ThreadType, type API } from "zca-js";
@@ -215,6 +216,7 @@ export async function fetchRecentGroupMessagesViaApi(
   api: API,
   threadId: string,
   count: number,
+  listener: ListenerLike = api.listener,
 ): Promise<RecentThreadMessage[]> {
   const historyApi = (api as GroupHistoryCapableApi).getGroupChatHistory;
   if (typeof historyApi === "function") {
@@ -233,19 +235,21 @@ export async function fetchRecentGroupMessagesViaApi(
   } catch {
     // Fall back to websocket history path when direct group history API fails.
   }
-  return fetchRecentGroupMessagesViaListener(api, threadId, count);
+  return fetchRecentGroupMessagesViaListener(api, threadId, count, listener);
 }
 
 export async function fetchRecentGroupMessagesViaListener(
   api: API,
   threadId: string,
   count: number,
+  listener: ListenerLike = api.listener,
 ): Promise<RecentThreadMessage[]> {
   const result = await crawlGroupHistoryViaListener(api, {
     threadId,
     limit: count,
     maxPages: parsePositiveIntFromEnv("OPENZCA_RECENT_GROUP_MAX_PAGES", 20),
     idleTimeoutMs: 12_000,
+    listener,
   });
   return result.messages;
 }
@@ -257,10 +261,13 @@ export async function crawlGroupHistoryViaListener(
     limit?: number;
     maxPages: number;
     idleTimeoutMs: number;
+    /** WebSocket to use; defaults to api.listener. */
+    listener?: ListenerLike;
     onMessages?: (messages: RecentThreadMessage[]) => Promise<void> | void;
     onPage?: (info: { pagesRequested: number; filteredCount: number; collectedCount: number }) => Promise<void> | void;
   },
 ): Promise<GroupHistoryCrawlResult> {
+  const listener = options.listener ?? api.listener;
   return new Promise((resolve, reject) => {
     let settled = false;
     let stopReason: GroupHistoryCrawlResult["stopReason"] = "closed";
@@ -285,7 +292,7 @@ export async function crawlGroupHistoryViaListener(
         requestedCursors.add(cursor);
       }
       pagesRequested += 1;
-      api.listener.requestOldMessages(ThreadType.Group, cursor || null);
+      listener.requestOldMessages(ThreadType.Group, cursor || null);
       return true;
     };
 
@@ -302,13 +309,13 @@ export async function crawlGroupHistoryViaListener(
       if (idleTimer) {
         clearTimeout(idleTimer);
       }
-      api.listener.off("connected", onConnected);
-      api.listener.off("old_messages", onOldMessages);
-      api.listener.off("error", onError);
-      api.listener.off("closed", onClosed);
+      listener.off("connected", onConnected);
+      listener.off("old_messages", onOldMessages);
+      listener.off("error", onError);
+      listener.off("closed", onClosed);
 
       try {
-        api.listener.stop();
+        listener.stop();
       } catch {
         // ignore
       }
@@ -423,13 +430,13 @@ export async function crawlGroupHistoryViaListener(
       finish(undefined, "closed");
     };
 
-    api.listener.on("connected", onConnected);
-    api.listener.on("old_messages", onOldMessages);
-    api.listener.on("error", onError);
-    api.listener.on("closed", onClosed);
+    listener.on("connected", onConnected);
+    listener.on("old_messages", onOldMessages);
+    listener.on("error", onError);
+    listener.on("closed", onClosed);
 
     try {
-      api.listener.start();
+      listener.start();
     } catch (error) {
       finish(error);
     }
@@ -440,6 +447,7 @@ export async function fetchRecentUserMessagesViaListener(
   api: API,
   threadId: string,
   count: number,
+  listener: ListenerLike = api.listener,
 ): Promise<RecentThreadMessage[]> {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -462,19 +470,19 @@ export async function fetchRecentUserMessagesViaListener(
         requestedCursors.add(cursor);
       }
       pagesRequested += 1;
-      api.listener.requestOldMessages(ThreadType.User, cursor || null);
+      listener.requestOldMessages(ThreadType.User, cursor || null);
       return true;
     };
 
     const cleanup = () => {
       clearTimeout(timeoutId);
-      api.listener.off("connected", onConnected);
-      api.listener.off("old_messages", onOldMessages);
-      api.listener.off("error", onError);
-      api.listener.off("closed", onClosed);
+      listener.off("connected", onConnected);
+      listener.off("old_messages", onOldMessages);
+      listener.off("error", onError);
+      listener.off("closed", onClosed);
 
       try {
-        api.listener.stop();
+        listener.stop();
       } catch {
         // ignore
       }
@@ -555,13 +563,13 @@ export async function fetchRecentUserMessagesViaListener(
       finish();
     }, 12_000);
 
-    api.listener.on("connected", onConnected);
-    api.listener.on("old_messages", onOldMessages);
-    api.listener.on("error", onError);
-    api.listener.on("closed", onClosed);
+    listener.on("connected", onConnected);
+    listener.on("old_messages", onOldMessages);
+    listener.on("error", onError);
+    listener.on("closed", onClosed);
 
     try {
-      api.listener.start();
+      listener.start();
     } catch (error) {
       finish(error);
     }
@@ -571,6 +579,7 @@ export async function fetchRecentUserMessagesViaListener(
 export async function fetchRecentUserMessagesAcrossThreads(
   api: API,
   maxMessages: number,
+  listener: ListenerLike = api.listener,
 ): Promise<RecentThreadMessage[]> {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -593,19 +602,19 @@ export async function fetchRecentUserMessagesAcrossThreads(
         requestedCursors.add(cursor);
       }
       pagesRequested += 1;
-      api.listener.requestOldMessages(ThreadType.User, cursor || null);
+      listener.requestOldMessages(ThreadType.User, cursor || null);
       return true;
     };
 
     const cleanup = () => {
       clearTimeout(timeoutId);
-      api.listener.off("connected", onConnected);
-      api.listener.off("old_messages", onOldMessages);
-      api.listener.off("error", onError);
-      api.listener.off("closed", onClosed);
+      listener.off("connected", onConnected);
+      listener.off("old_messages", onOldMessages);
+      listener.off("error", onError);
+      listener.off("closed", onClosed);
 
       try {
-        api.listener.stop();
+        listener.stop();
       } catch {
         // ignore
       }
@@ -673,13 +682,13 @@ export async function fetchRecentUserMessagesAcrossThreads(
       finish();
     }, 12_000);
 
-    api.listener.on("connected", onConnected);
-    api.listener.on("old_messages", onOldMessages);
-    api.listener.on("error", onError);
-    api.listener.on("closed", onClosed);
+    listener.on("connected", onConnected);
+    listener.on("old_messages", onOldMessages);
+    listener.on("error", onError);
+    listener.on("closed", onClosed);
 
     try {
-      api.listener.start();
+      listener.start();
     } catch (error) {
       finish(error);
     }

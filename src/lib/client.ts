@@ -13,6 +13,7 @@ import {
 } from "zca-js";
 import { loadCredentials, saveCredentials } from "./store.js";
 import type { StoredCredentials } from "./types.js";
+import { OpError } from "./errors.js";
 
 function renderInlineQrPngIfSupported(
   pngBase64: string,
@@ -190,7 +191,7 @@ export async function loginWithStoredCredentials(
 ): Promise<API> {
   const stored = await loadCredentials(profileName);
   if (!stored) {
-    throw new Error(
+    throw new OpError("not_logged_in", 
       `Profile \"${profileName}\" has no credentials. Run: auth login`,
     );
   }
