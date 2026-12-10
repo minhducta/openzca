@@ -410,9 +410,15 @@ Listener resilience override:
 - `OPENZCA_LISTEN_ENFORCE_SINGLE_OWNER`: enforce one `listen` owner process per profile.
   - Default: enabled.
   - Set to `0` to allow multiple listeners on the same profile (not recommended).
-- `OPENZCA_LISTEN_IPC`: expose local IPC socket from `listen` so `msg upload` can reuse the active websocket session.
+- `OPENZCA_LISTEN_IPC`: expose local IPC socket from `listen` so `msg upload` (and `zca serve`) can reuse the active websocket session.
   - Default: enabled.
   - Set to `0` to disable IPC.
+  - The socket (`profiles/<profile>/listen.sock`, mode `0600`) speaks protocol 2: `hello` (capabilities), `upload`
+    (with an optional caption), `upload_attachment` and `old_messages` sessions (history pages for `msg recent` and
+    `db sync`). Older listeners only answer `upload`.
+- `OPENZCA_LISTEN_OWNER_WAIT_MS`: how long `listen` waits when `zca serve` holds the profile's WebSocket for a short
+  operation (a transient owner lock), instead of failing at once.
+  - Default: `60000`. A permanent owner (another `listen`) still fails immediately.
 - `OPENZCA_LISTEN_KEEPALIVE_RESTART_DELAY_MS`: when `--keep-alive` is on, restart listener after close code `1000`/`3000` with this delay.
   - Default: `2000`.
 - `OPENZCA_LISTEN_KEEPALIVE_RESTART_ON_ANY_CLOSE`: force keepalive fallback restart for any close code.
