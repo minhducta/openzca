@@ -316,3 +316,97 @@ export async function loginWithQrAndPersist(
 
   return { api, credentials: captured };
 }
+
+export type HeadlessQrLoginHooks = {
+  /** A new QR image (base64 PNG, without the data: prefix). Called again after an expiry. */
+  onQr(imageBase64: string): void;
+  onScanned?(displayName: string): void;
+  onExpired?(): void;
+};
+
+/**
+ * QR login that prints nothing (used by `zca serve` jobs). Credentials are saved for the profile and
+ * never returned. Aborting `signal` aborts the QR wait.
+ */
+export async function loginWithQrHeadless(
+  profileName: string,
+  hooks: HeadlessQrLoginHooks,
+  signal?: AbortSignal,
+): Promise<API> {
+  const zalo = createZaloClient();
+  let captured: Credentials | null = null;
+  let declined = false;
+  let abortCurrent: (() => unknown) | undefined;
+  const onAbort = () => {
+    try {
+      abortCurrent?.();
+    } catch {
+      // ignore
+    }
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  const callback: LoginQRCallback = async (event) => {
+    switch (event.type) {
+      case LoginQRCallbackEventType.QRCodeGenerated:
+        abortCurrent = event.actions.abort;
+        if (signal?.aborted) {
+          event.actions.abort();
+          return;
+        }
+        hooks.onQr(event.data.image);
+        break;
+      case LoginQRCallbackEventType.QRCodeScanned:
+        hooks.onScanned?.(event.data.display_name);
+        break;
+      case LoginQRCallbackEventType.QRCodeDeclined:
+        declined = true;
+        break;
+      case LoginQRCallbackEventType.QRCodeExpired:
+        hooks.onExpired?.();
+        break;
+      case LoginQRCallbackEventType.GotLoginInfo:
+        captured = {
+          imei: event.data.imei,
+          cookie: event.data.cookie,
+          userAgent: event.data.userAgent,
+        };
+        break;
+      default:
+        break;
+    }
+  };
+
+  let api: API | null;
+  try {
+    api = (await zalo.loginQR({}, callback)) as API | null;
+  } catch (error) {
+    if (declined) throw new OpError("bad_request", "QR login declined on phone.");
+    if (signal?.aborted) throw new OpError("conflict", "QR login cancelled.");
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+  if (declined) throw new OpError("bad_request", "QR login declined on phone.");
+  if (signal?.aborted || !api) throw new OpError("conflict", "QR login cancelled.");
+
+  if (!captured) {
+    const ctx = api.getContext();
+    const cookieJar = api.getCookie();
+    if (!cookieJar) throw new Error("Cannot extract cookie jar from API context.");
+    captured = {
+      imei: ctx.imei,
+      cookie: cookieJar.toJSON()?.cookies ?? [],
+      userAgent: ctx.userAgent,
+      language: ctx.language,
+    };
+  }
+  const saved: Credentials = captured;
+  await saveCredentials(profileName, {
+    imei: saved.imei,
+    cookie: saved.cookie,
+    userAgent: saved.userAgent,
+    language: saved.language,
+  });
+  return api;
+}

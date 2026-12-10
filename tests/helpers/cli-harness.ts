@@ -20,6 +20,7 @@ export type FakeFixture = {
   qrImage?: string;
   qrScanDelayMs?: number;
   qrDeclined?: boolean;
+  delays?: Record<string, number>;
 };
 
 export type CliRun = {
@@ -118,4 +119,90 @@ export function normalizeOutput(text: string, home: string): string {
     .split(realHome).join("<HOME>")
     .split(home).join("<HOME>")
     .replace(/\/(?:private\/)?(?:var\/folders\/[^\s'"]+?|tmp)\/openzca-[A-Za-z0-9-]+/g, "<TMP>");
+}
+
+export type SpawnedCli = {
+  child: import("node:child_process").ChildProcess;
+  stderr(): string;
+  stdout(): string;
+  /** Resolves with the first stderr match of `pattern`. */
+  waitForStderr(pattern: RegExp, timeoutMs?: number): Promise<RegExpMatchArray>;
+  exited: Promise<{ status: number | null; signal: NodeJS.Signals | null }>;
+  cleanup(): Promise<void>;
+};
+
+/** Starts the CLI (with the fake zca-js) as a long-running child process, e.g. `serve`. */
+export async function spawnCli(
+  args: string[],
+  options: { home: string; fixture?: FakeFixture; env?: NodeJS.ProcessEnv },
+): Promise<SpawnedCli> {
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "openzca-test-run-"));
+  const fixturePath = path.join(scratch, "fixture.json");
+  await fs.writeFile(fixturePath, JSON.stringify(options.fixture ?? {}));
+  const child = spawn(
+    process.execPath,
+    ["--import", tsxEsm, "--import", fakeRegister, path.join(repoRoot, "src", "cli.ts"), ...args],
+    {
+      cwd: scratch,
+      env: {
+        ...process.env,
+        OPENZCA_HOME: options.home,
+        OPENZCA_FAKE_API: fixturePath,
+        OPENZCA_FAKE_LOG: path.join(scratch, "calls.jsonl"),
+        OPENZCA_DEBUG: "",
+        OPENZCA_PROFILE: "",
+        ZCA_PROFILE: "",
+        OPENZCA_SEND_RETRY_COUNT: "0",
+        TZ: "UTC",
+        ...options.env,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let stdout = "";
+  let stderr = "";
+  const waiters: Array<() => void> = [];
+  child.stdout!.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+  child.stderr!.setEncoding("utf8").on("data", (chunk) => {
+    stderr += chunk;
+    waiters.forEach((wake) => wake());
+  });
+  const exited = new Promise<{ status: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+    child.on("close", (status, signal) => {
+      resolve({ status, signal });
+      waiters.forEach((wake) => wake());
+    });
+  });
+  const killTimer = setTimeout(() => child.kill("SIGKILL"), 60_000);
+  void exited.then(() => clearTimeout(killTimer));
+  return {
+    child,
+    stderr: () => stderr,
+    stdout: () => stdout,
+    exited,
+    waitForStderr(pattern, timeoutMs = 20_000) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`timed out waiting for ${pattern}; stderr: ${stderr}`)), timeoutMs);
+        const check = () => {
+          const match = stderr.match(pattern);
+          if (match) {
+            clearTimeout(timer);
+            resolve(match);
+          } else if (child.exitCode !== null || child.signalCode !== null) {
+            clearTimeout(timer);
+            reject(new Error(`process exited; stderr: ${stderr}`));
+          }
+        };
+        waiters.push(check);
+        check();
+      });
+    },
+    async cleanup() {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
+        await exited;
+      }
+      await fs.rm(scratch, { recursive: true, force: true });
+    },
+  };
 }

@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `listen`: animated stickers (Zalo has no animated WebP for them, only a horizontal PNG sprite) cache the sprite instead of the static image and add `sticker.spriteUrl`, `sticker.frames` and `sticker.frameMs` so clients can play it.
 - `listen`: reactions (`reaction` event) are printed as `kind: "reaction"` lines in `--raw` mode when `OPENZCA_LISTEN_EMIT_REACTIONS=1`: thread, sender, Zalo icon code (`icon`, empty = removed) and its `Reactions` name (`iconName`), and the reacted messages (`targets[].msgId/cliMsgId`). Off by default so consumers that do not know the kind do not read it as a message.
 - `sticker search <keyword> [-n limit] [--json]` and `sticker detail <ids...> [--json]`: sticker id, `cateId`, `type` and image urls (`url`, and `spriteUrl`/`frames`/`frameMs` for animated stickers) to show a picker and send with `msg sticker`.
+- `serve`: HTTP API with the same commands as the CLI (`/v1/profiles/{profile}/{group}/{command}`), one pooled Zalo session per profile, per-profile write queue and read limit, jobs for `db sync` and QR login, uploads (multipart or raw body), bearer tokens with per-token profile scopes, Unix socket mode and graceful `SIGTERM`. See `docs/http-api.md`. New dependency: `busboy`.
+- `listen`: `listen.sock` speaks protocol 2 (`hello`, `upload` with a caption, `upload_attachment`, `old_messages`) so `serve` can upload and read history through a running listener; the socket is now mode 0600. Protocol-1 requests (`upload`) are unchanged.
+- `listen`: when `serve` holds the profile's WebSocket for a short request (transient owner record), `listen` waits up to `OPENZCA_LISTEN_OWNER_WAIT_MS` (default 60 s) instead of failing.
+
+### Changed
+
+- Command logic moved from `src/cli.ts` to `src/lib/ops/*` (shared by the CLI and `serve`); CLI output, flags and exit codes are unchanged and locked by `tests/cli-lock.test.ts`.
 
 ### Fixed
 

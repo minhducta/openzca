@@ -455,6 +455,56 @@ Upload/listener coordination overrides:
   - The command must print exactly one public `http(s)` URL to stdout.
   - Requires `ffmpeg`; if unset or `ffmpeg` is unavailable, local voice files keep using the legacy Zalo upload flow.
 
+### serve — HTTP API
+
+`openzca serve` runs a long-lived HTTP server with the same commands as the CLI, for one or more profiles,
+reusing one logged-in Zalo session per profile. Responses are the JSON the matching command prints with `-j`.
+Full reference and integration guide: [docs/http-api.md](docs/http-api.md).
+
+```bash
+export OPENZCA_SERVE_TOKEN="$(openssl rand -hex 32)"
+openzca serve --port 8787 --profiles shop1,shop2
+
+curl -s -H "Authorization: Bearer $OPENZCA_SERVE_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"threadId":"200","message":"Hello"}' http://127.0.0.1:8787/v1/profiles/shop1/msg/send
+```
+
+| Command | Description |
+|---------|-------------|
+| `openzca serve` | Serve on `127.0.0.1:8787` (a token is required over TCP) |
+| `openzca serve --socket <path>` | Serve on a Unix socket (mode 0600; token optional) |
+| `openzca serve --profiles a,b` | Only serve these profiles |
+| `openzca serve --token-file <path>` | Tokens from a file (one per line, or JSON with per-token profile scopes; must be mode 0600) |
+| `openzca serve --media-root <dir>` | Accept server-side media paths only under this directory |
+| `openzca serve --no-auth` | Development only: no token, loopback host only |
+
+Endpoints follow `/v1/profiles/{profile}/{group}/{command}` (`GET` for reads with query parameters, `POST` with a
+JSON body for effects), plus `/v1/health`, `/v1/version` and `/v1/profiles`. `db sync` and `auth login` run as jobs
+(`202`, then `GET …/jobs/{jobId}`; the QR login job carries the QR as a `data:image/png;base64` URL). Cookies,
+`imei` and credentials are never returned or logged, and there is no `auth login-cred` endpoint. TLS is not built
+in: keep the server on loopback or a socket and reach it through SSH, a VPN or a TLS proxy.
+
+Environment variables (flags win over variables):
+
+- `OPENZCA_SERVE_HOST`, `OPENZCA_SERVE_PORT`, `OPENZCA_SERVE_SOCKET`, `OPENZCA_SERVE_PROFILES`,
+  `OPENZCA_SERVE_TOKEN_FILE`, `OPENZCA_SERVE_MEDIA_ROOT`: same as the flags.
+- `OPENZCA_SERVE_TOKEN`: one bearer token (at least 16 characters) valid for every served profile.
+- `OPENZCA_SERVE_BODY_LIMIT`: max JSON body in bytes. Default `1048576`.
+- `OPENZCA_SERVE_UPLOAD_LIMIT`: max uploaded bytes per request. Default `52428800`.
+- `OPENZCA_SERVE_REQUEST_TIMEOUT_MS`: answer `504` after this long (the operation may still finish). Default `130000`.
+- `OPENZCA_SERVE_WRITE_INTERVAL_MS`: minimum gap between two writes of one profile. Default `300`.
+- `OPENZCA_SERVE_QUEUE_MAX`: queued writes per profile before `429`. Default `100`.
+- `OPENZCA_SERVE_READ_CONCURRENCY`: parallel reads per profile. Default `4`.
+- `OPENZCA_SERVE_JOB_TTL_MS`: how long finished jobs stay readable. Default `3600000`.
+- `OPENZCA_SERVE_LOGIN_TIMEOUT_MS`: QR login job timeout. Default `180000`.
+- `OPENZCA_SERVE_SHUTDOWN_TIMEOUT_MS`: how long `SIGTERM` waits for in-flight work. Default `30000`.
+- `OPENZCA_SERVE_ALLOW_PRIVATE_URLS`: `1` allows media URLs that resolve to private or loopback addresses. Default off.
+- `OPENZCA_SERVE_SESSION_ERROR_CODES`: extra Zalo error codes (comma list) that mean "session expired" and trigger
+  one re-login.
+
+When `openzca listen` runs for a profile, the server sends uploads and history reads through its `listen.sock`
+instead of opening a second WebSocket; otherwise it opens the WebSocket only for the duration of the request.
+
 ### account — Multi-account profiles
 
 | Command | Description |

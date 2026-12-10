@@ -84,6 +84,12 @@ export function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
 
+/** File extension for a content type (".bin" when unknown). */
+export function extensionForContentType(contentType: string | null | undefined): string {
+  const normalized = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  return CONTENT_TYPE_EXT[normalized] ?? ".bin";
+}
+
 function inferExt(url: string, contentType: string | null): string {
   if (contentType) {
     const normalized = contentType.split(";")[0].trim().toLowerCase();

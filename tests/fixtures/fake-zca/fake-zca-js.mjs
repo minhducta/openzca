@@ -4,6 +4,7 @@
 //   { "ownId": "…", "responses": { "<method>": value | [value, …] | {"__throw": {"message","code"}} },
 //     "oldMessages": { "user": [ … ], "group": [ … ] }, "loginError": "…", "qrImage": "<base64>" }
 //   An array answers successive calls (the last item repeats). Missing methods answer {"ok":true}.
+//   "delays": { "<method>": ms } makes a method answer after a pause.
 // OPENZCA_FAKE_LOG   file that receives one JSON line per call: {"method","args"}.
 import fs from "node:fs";
 import { EventEmitter } from "node:events";
@@ -116,6 +117,8 @@ function createFakeApi(fixture) {
         }
         return async (...args) => {
           record(prop, args);
+          const delay = Number(fixture.delays?.[prop] ?? 0);
+          if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
           return answer(fixture, prop);
         };
       },

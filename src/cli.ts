@@ -39,6 +39,8 @@ import {
 import { commandPathLabel, getDebugOptions, resolveDebugEnabled, writeDebugLine } from "./lib/debug-log.js";
 import { setRootDebugScope } from "./lib/debug-log.js";
 import {
+  installDefaultSignalHandlers,
+  removeDefaultSignalHandlers,
   asThreadType,
   isListenerAlreadyStarted,
   parseBooleanFromEnv,
@@ -207,6 +209,10 @@ import {
   summarizeMemberInfo,
 } from "./lib/ops/msg.js";
 import { stickerDetail, stickerSearch } from "./lib/ops/sticker.js";
+import { resolveServeConfig, type ServeCliOptions } from "./lib/serve/config.js";
+import { createServeApp } from "./lib/serve/server.js";
+
+installDefaultSignalHandlers();
 
 const program = new Command();
 setRootDebugScope(program);
@@ -2886,6 +2892,48 @@ program
         }
       },
     ),
+  );
+
+program
+  .command("serve")
+  .description("Run the HTTP API (see docs/http-api.md)")
+  .option("--host <host>", "TCP host (default 127.0.0.1, or OPENZCA_SERVE_HOST)")
+  .option("--port <port>", "TCP port (default 8787, or OPENZCA_SERVE_PORT; 0 = random)")
+  .option("--socket <path>", "Listen on a Unix socket (mode 0600) instead of TCP")
+  .option("--profiles <names>", "Comma-separated profiles the server may use (default: all)")
+  .option("--token-file <path>", "Bearer token file (or OPENZCA_SERVE_TOKEN)")
+  .option("--media-root <dir>", "Accept server-side media paths only under this directory")
+  .option("--no-auth", "Development only: no token on a loopback host")
+  .action(
+    wrapAction(async (opts: ServeCliOptions) => {
+      const config = await resolveServeConfig(opts);
+      const app = createServeApp(config, { version: PKG_VERSION });
+      removeDefaultSignalHandlers();
+      let signals = 0;
+      const onSignal = (signal: NodeJS.Signals) => {
+        signals += 1;
+        if (signals > 1) {
+          process.exit(1);
+        }
+        process.stderr.write(`serve: ${signal} received, shutting down\n`);
+        void app.close().then(
+          () => process.exit(0),
+          () => process.exit(1),
+        );
+      };
+      process.on("SIGTERM", onSignal);
+      process.on("SIGINT", onSignal);
+      const address = await app.listen();
+      const authMode = config.tokens.length > 0 ? `${config.tokens.length} token(s)` : "no auth";
+      process.stderr.write(
+        `serve: openzca ${PKG_VERSION} listening on ${address} (${authMode}` +
+          `${config.profiles ? `, profiles ${config.profiles.join(",")}` : ""}` +
+          `${config.mediaRoot ? `, media root ${config.mediaRoot}` : ""})\n`,
+      );
+      await new Promise<void>(() => {
+        // runs until a signal closes the server
+      });
+    }),
   );
 
 program.parseAsync(normalizeCommandAliases(process.argv));

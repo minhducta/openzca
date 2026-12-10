@@ -847,6 +847,19 @@ async function withWriteQueue(profile: string, task: () => Promise<void>): Promi
   }
 }
 
+/** Waits until every queued background write (enqueueDbWrite) has finished. */
+export async function flushDbWrites(): Promise<void> {
+  while (writeQueues.size > 0) {
+    await Promise.allSettled(Array.from(writeQueues.values()));
+  }
+}
+
+/** Closes every open profile DB (long-running server shutdown). */
+export async function closeAllDb(): Promise<void> {
+  const profiles = Array.from(connections.keys());
+  await Promise.allSettled(profiles.map((profile) => closeDb(profile)));
+}
+
 export function enqueueDbWrite(profile: string, task: () => Promise<void>): void {
   void withWriteQueue(profile, task).catch(() => {
     // Best effort background persistence.

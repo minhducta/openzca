@@ -152,8 +152,11 @@ export async function runShutdownCallbacks(signal: NodeJS.Signals): Promise<void
   }
 }
 
+const defaultSignalHandlers = new Map<NodeJS.Signals, () => void>();
+
 export function installSignalHandler(signal: NodeJS.Signals): void {
-  process.on(signal, () => {
+  if (defaultSignalHandlers.has(signal)) return;
+  const handler = () => {
     if (shutdownSignalReceived) return;
     shutdownSignalReceived = signal;
 
@@ -168,11 +171,24 @@ export function installSignalHandler(signal: NodeJS.Signals): void {
       clearTimeout(forceTimer);
       process.exit(exitCode);
     });
-  });
+  };
+  defaultSignalHandlers.set(signal, handler);
+  process.on(signal, handler);
 }
 
-installSignalHandler("SIGINT");
-installSignalHandler("SIGTERM");
+/** The CLI's SIGINT/SIGTERM handling: run shutdown callbacks, then exit 130/143. */
+export function installDefaultSignalHandlers(): void {
+  installSignalHandler("SIGINT");
+  installSignalHandler("SIGTERM");
+}
+
+/** For long-running commands with their own shutdown (zca serve). */
+export function removeDefaultSignalHandlers(): void {
+  for (const [signal, handler] of defaultSignalHandlers) {
+    process.off(signal, handler);
+  }
+  defaultSignalHandlers.clear();
+}
 
 export async function withTimeout<T>(task: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
