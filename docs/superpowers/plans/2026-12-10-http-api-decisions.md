@@ -56,3 +56,39 @@ The owner approved D1–D5 of the plan on 2026-12-10 and asked the implementer t
 | S17 | Exposed beyond the phase-1 table: every command except `account current/switch/remove`, `auth login-cred`, `db disable`, `db reset`, `db enable --path`, `msg analyze-text`, `listen` | Phase 2 scope; exclusions as in plan section 5 |
 | S18 | Phases 1 and 2 landed in one `feat(serve)` commit | They share the route table, the server and the tests; splitting them would only produce an artificial intermediate state |
 | S19 | New dependency `busboy` (+ `@types/busboy` dev) | D2 |
+| S20 | `CLAUDE.md` is **not** changed on this branch; the architecture update is proposed below | The owner's working copy on `main` has an uncommitted rewrite of `CLAUDE.md` (+217/−85 lines). Any edit here would conflict with it. Paste the text below into section 4 after committing the rewrite |
+
+### Proposed text for CLAUDE.md, section 4 "Kiến trúc"
+
+Replace the `src/cli.ts` line and add the new modules to the tree:
+
+```
+src/
+  cli.ts              (~2 900 dòng) Định nghĩa CLI bằng Commander.js. Handler chỉ đọc cờ, gọi op trong
+                      src/lib/ops/ và in kết quả (bảng, text, -j). Riêng `listen`, `auth login`,
+                      `auth login-cred`, `msg analyze-text` vẫn nằm trọn trong cli.ts
+  lib/ops/*.ts        Logic từng lệnh: (ctx: OpContext, input) => Promise<giá trị -j>. Dùng chung cho CLI và
+                      `serve`. Lỗi là OpError có code (bad_request, not_found, not_logged_in, conflict…)
+  lib/ops/context.ts  OpContext: profile, getApi() lazy, warn, ws (WebSocket: lease hoặc listen.sock),
+                      checkLocalPath (CLI nhận mọi path, server chỉ nhận path trong --media-root)
+  lib/serve/          `zca serve`: server.ts (node:http, auth, định tuyến, job, tắt êm), routes.ts (bảng
+                      endpoint ↔ op), session-pool.ts, profile-queue.ts, jobs.ts, ws.ts (lease/listen.sock),
+                      body.ts (JSON, multipart, raw), media-guard.ts, tokens.ts, config.ts, errors.ts
+  lib/listener-ipc.ts, listener-ipc-client.ts   listen.sock protocol 2 và khoá owner (transient cho serve)
+  lib/debug-log.ts, runtime.ts, zalo-directory.ts, db-helpers.ts, db-sync.ts, history.ts, listen-inbound.ts
+                      Helper tách ra từ cli.ts
+tests/cli-lock.test.ts  Khoá output của mọi lệnh CLI (snapshot) với fake zca-js
+                      (tests/fixtures/fake-zca, nạp bằng `node --import`); UPDATE_CLI_SNAPSHOTS=1 để ghi lại
+tests/serve-*.test.ts   Test HTTP API (in-process và tiến trình thật)
+```
+
+Add to "Cơ chế chính":
+
+- **`serve`:** một API zca-js cho mỗi profile, đăng nhập lazy, tự đăng nhập lại một lần khi Zalo từ chối phiên.
+  Ghi theo hàng đợi tuần tự từng profile, đọc song song có giới hạn. Việc cần WebSocket đi qua `listen.sock`
+  nếu `listen` đang chạy, không thì mượn WebSocket ngắn hạn (khoá owner `transient`). Tài liệu:
+  `docs/http-api.md`.
+- **Thêm/sửa lệnh:** viết logic trong `src/lib/ops/`, handler CLI chỉ in kết quả, rồi thêm dòng vào
+  `src/lib/serve/routes.ts` và bảng ở `docs/http-api.md`. Đổi output CLI có chủ ý thì ghi lại snapshot.
+
+Add to section 6 (environment): `OPENZCA_SERVE_*` (xem README mục serve), `OPENZCA_LISTEN_OWNER_WAIT_MS`.
