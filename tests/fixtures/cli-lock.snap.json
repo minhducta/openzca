@@ -1,0 +1,1088 @@
+{
+  "account list": {
+    "status": 0,
+    "stdout": "┌─────────┬──────┬───────┬─────────┬────────┬──────────┬────────────────────────────┬────────────────────────────┐\n│ (index) │ name │ label │ default │ active │ loggedIn │ createdAt                  │ updatedAt                  │\n├─────────┼──────┼───────┼─────────┼────────┼──────────┼────────────────────────────┼────────────────────────────┤\n│ 0       │ 't'  │ ''    │ true    │ true   │ true     │ '2026-01-01T00:00:00.000Z' │ '2026-01-01T00:00:00.000Z' │\n└─────────┴──────┴───────┴─────────┴────────┴──────────┴────────────────────────────┴────────────────────────────┘\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "account current": {
+    "status": 0,
+    "stdout": "t\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "account switch missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Profile \"nope\" does not exist.\n",
+    "calls": ""
+  },
+  "account add": {
+    "status": 0,
+    "stdout": "Profile created: shop1\nNext step: openzca --profile shop1 auth login\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "account add existing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Profile \"t\" already exists.\n",
+    "calls": ""
+  },
+  "account label": {
+    "status": 0,
+    "stdout": "Updated label for t\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "account remove": {
+    "status": 0,
+    "stdout": "Removed profile: t\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "auth status": {
+    "status": 0,
+    "stdout": "{\n  profile: 't',\n  loggedIn: true,\n  userId: '100000000000000001',\n  displayName: 'Fake Me',\n  credentialsPath: '<HOME>/profiles/t/credentials.json'\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}"
+  },
+  "auth status logged out": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Profile t: not logged in\n",
+    "calls": ""
+  },
+  "auth status login error": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Session expired\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "auth logout": {
+    "status": 0,
+    "stdout": "Logged out profile t\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "auth login qr": {
+    "status": 0,
+    "stdout": "\nScan this QR in your Zalo app:\n\nThis terminal does not support inline QR rendering.\nQR code saved to: <HOME>/qr.png\nQR file path: <HOME>/qr.png\nIf QR is not visible, run: open '<HOME>/qr.png'\nScanned by: Fake Scanner\nLogged in profile t as Fake Me (100000000000000001)\nCache refreshed: 2 friends, 1 groups\n",
+    "stderr": "",
+    "calls": "{\"method\":\"loginQR\",\"args\":[{\"qrPath\":\"<HOME>/qr.png\"}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}"
+  },
+  "auth login-cred": {
+    "status": 0,
+    "stdout": "Logged in profile t as Fake Me (100000000000000001)\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}"
+  },
+  "auth cache-refresh": {
+    "status": 0,
+    "stdout": "Cache refreshed for t: 2 friends, 1 groups\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}"
+  },
+  "auth cache-info": {
+    "status": 0,
+    "stdout": "{\n  profile: 't',\n  appHome: '<HOME>',\n  profilesFile: '<HOME>/profiles.json',\n  friendsCount: 0,\n  groupsCount: 0,\n  updatedAt: null\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "auth cache-clear": {
+    "status": 0,
+    "stdout": "Cache cleared for profile t\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "me info": {
+    "status": 0,
+    "stdout": "{\n  userId: '100000000000000001',\n  displayName: 'Fake Me',\n  zaloName: 'fakeme',\n  username: 'fakeme',\n  avatar: 'https://example.test/me.jpg',\n  phoneNumber: '84900000000',\n  sdob: '1990-01-02',\n  gender: 0\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}"
+  },
+  "me info json": {
+    "status": 0,
+    "stdout": "{\n  \"userId\": \"100000000000000001\",\n  \"displayName\": \"Fake Me\",\n  \"zaloName\": \"fakeme\",\n  \"username\": \"fakeme\",\n  \"avatar\": \"https://example.test/me.jpg\",\n  \"phoneNumber\": \"84900000000\",\n  \"sdob\": \"1990-01-02\",\n  \"gender\": 0\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}"
+  },
+  "me id": {
+    "status": 0,
+    "stdout": "100000000000000001\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "me id not logged in": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Profile \"t\" has no credentials. Run: auth login\n",
+    "calls": ""
+  },
+  "me update": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"updateProfile\",\"args\":[{\"profile\":{\"name\":\"New Name\",\"dob\":\"1990-01-02\",\"gender\":0}}]}"
+  },
+  "me update gender": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"updateProfile\",\"args\":[{\"profile\":{\"name\":\"Fake Me\",\"dob\":\"2000-02-03\",\"gender\":1}}]}"
+  },
+  "me update none": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Provide at least one of --name, --gender, --birthday\n",
+    "calls": ""
+  },
+  "me update bad gender": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Gender must be \"male\" or \"female\"\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}"
+  },
+  "me avatar": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"changeAccountAvatar\",\"args\":[\"<HOME>/a.jpg\"]}"
+  },
+  "me avatar missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: File not found: <HOME>/missing.jpg\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "me avatars": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAvatarList\",\"args\":[]}"
+  },
+  "me delete-avatar": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"deleteAvatar\",\"args\":[\"a1\"]}"
+  },
+  "me reuse-avatar": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"reuseAvatar\",\"args\":[\"a1\"]}"
+  },
+  "me status": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"updateActiveStatus\",\"args\":[true]}"
+  },
+  "me status bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Status must be \"online\" or \"offline\"\n",
+    "calls": ""
+  },
+  "me last-online": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"lastOnline\",\"args\":[\"200\"]}"
+  },
+  "msg send": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"hi there\",\"styles\":[{\"start\":0,\"len\":2,\"st\":\"b\"}]},\"200\",0]}"
+  },
+  "msg send raw": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[\"**hi**\",\"200\",0]}"
+  },
+  "msg send group mention": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"hello @Friend A\"},\"300\",1]}"
+  },
+  "msg send long": {
+    "status": 0,
+    "stdout": "{\n  chunked: true,\n  chunkCount: 3,\n  msgId: '5001',\n  response: [\n    { message: { msgId: 5001 }, attachment: [] },\n    { message: { msgId: 5001 }, attachment: [] },\n    { message: { msgId: 5001 }, attachment: [] }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"200\",0]}\n{\"method\":\"sendMessage\",\"args\":[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"200\",0]}\n{\"method\":\"sendMessage\",\"args\":[\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"200\",0]}"
+  },
+  "msg send reply-message": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"answer\",\"quote\":{\"content\":\"hi there\",\"msgType\":\"webchat\",\"uidFrom\":\"200\",\"msgId\":\"7001\",\"cliMsgId\":\"7101\",\"ts\":\"1767225600000\",\"ttl\":0}},\"200\",0]}"
+  },
+  "msg send reply-id without db": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: `--reply-id` requires the local DB. Enable DB/listen sync first.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg send zalo error": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Zalo said no\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"hi\"},\"200\",0]}"
+  },
+  "msg analyze-text": {
+    "status": 0,
+    "stdout": "{\n  \"payload\": {\n    \"msg\": \"hi\",\n    \"styles\": [\n      {\n        \"start\": 0,\n        \"len\": 2,\n        \"st\": \"b\"\n      }\n    ]\n  },\n  \"payloadObject\": {\n    \"msg\": \"hi\",\n    \"styles\": [\n      {\n        \"start\": 0,\n        \"len\": 2,\n        \"st\": \"b\"\n      }\n    ]\n  },\n  \"rawInputLength\": 6,\n  \"renderedTextLength\": 2,\n  \"styleCount\": 1,\n  \"mentionCount\": 0,\n  \"textPropertiesLength\": 49,\n  \"mentionInfoLength\": 0,\n  \"requestParamsLengthEstimate\": 168,\n  \"sendPath\": \"sms\"\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "msg analyze-text group": {
+    "status": 0,
+    "stdout": "{\n  \"payload\": {\n    \"msg\": \"hi @Friend A\"\n  },\n  \"payloadObject\": {\n    \"msg\": \"hi @Friend A\"\n  },\n  \"rawInputLength\": 12,\n  \"renderedTextLength\": 12,\n  \"styleCount\": 0,\n  \"mentionCount\": 0,\n  \"textPropertiesLength\": 0,\n  \"mentionInfoLength\": 0,\n  \"requestParamsLengthEstimate\": 87,\n  \"sendPath\": \"sendmsg\"\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}"
+  },
+  "msg image": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"caption\",\"attachments\":[\"<HOME>/a.jpg\"]},\"200\",0]}"
+  },
+  "msg image none": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Provide at least one image file or --url.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg video fallback": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"\",\"attachments\":[\"<HOME>/v.mp4\"]},\"200\",0]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "msg voice": {
+    "status": 0,
+    "stdout": "┌─────────┬───────┐\n│ (index) │ msgId │\n├─────────┼───────┤\n│ 0       │ 5003  │\n└─────────┴───────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"uploadAttachment\",\"args\":[[\"<HOME>/voice.aac\"],\"200\",0]}\n{\"method\":\"listener.stop\",\"args\":[]}\n{\"method\":\"sendVoice\",\"args\":[{\"voiceUrl\":\"https://example.test/voice.aac\"},\"200\",0]}"
+  },
+  "msg voice none": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Provide a voice file or --url.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg sticker": {
+    "status": 0,
+    "stdout": "{ msgId: 5002 }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getStickersDetail\",\"args\":[10]}\n{\"method\":\"sendSticker\",\"args\":[{\"id\":10,\"cateId\":20,\"type\":7},\"200\",0]}"
+  },
+  "msg sticker group": {
+    "status": 0,
+    "stdout": "{ msgId: 5002 }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getStickersDetail\",\"args\":[10]}\n{\"method\":\"sendSticker\",\"args\":[{\"id\":10,\"cateId\":20,\"type\":7},\"300\",1]}"
+  },
+  "msg sticker missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Sticker 11 not found.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getStickersDetail\",\"args\":[11]}"
+  },
+  "msg link": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendLink\",\"args\":[{\"link\":\"https://example.test/page\"},\"200\",0]}"
+  },
+  "msg card": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendCard\",\"args\":[{\"userId\":\"201\"},\"200\",0]}"
+  },
+  "msg react": {
+    "status": 0,
+    "stdout": "{ msgIds: [ 5001 ] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addReaction\",\"args\":[\"/-heart\",{\"data\":{\"msgId\":\"7001\",\"cliMsgId\":\"7101\"},\"threadId\":\"200\",\"type\":0}]}"
+  },
+  "msg react emoji group": {
+    "status": 0,
+    "stdout": "{ msgIds: [ 5001 ] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addReaction\",\"args\":[\"/-strong\",{\"data\":{\"msgId\":\"6001\",\"cliMsgId\":\"6101\"},\"threadId\":\"300\",\"type\":1}]}"
+  },
+  "msg react none": {
+    "status": 0,
+    "stdout": "{ msgIds: [ 5001 ] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addReaction\",\"args\":[\"\",{\"data\":{\"msgId\":\"7001\",\"cliMsgId\":\"7101\"},\"threadId\":\"200\",\"type\":0}]}"
+  },
+  "msg react bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Unsupported reaction \"NOPE\". Use emoji (e.g. ❤️) or one of Reactions enum values.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg typing": {
+    "status": 0,
+    "stdout": "\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendTypingEvent\",\"args\":[\"200\",0,3]}"
+  },
+  "msg typing group": {
+    "status": 0,
+    "stdout": "\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendTypingEvent\",\"args\":[\"300\",1,3]}"
+  },
+  "msg forward": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"forwardMessage\",\"args\":[{\"message\":\"fwd text\"},[\"200\",\"201\"],0]}"
+  },
+  "msg delete": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"deleteMessage\",\"args\":[{\"data\":{\"msgId\":\"7001\",\"cliMsgId\":\"7101\",\"uidFrom\":\"200\"},\"threadId\":\"200\",\"type\":0},true]}"
+  },
+  "msg undo": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"undo\",\"args\":[{\"msgId\":\"5001\",\"cliMsgId\":\"5101\"},\"200\",0]}"
+  },
+  "msg edit": {
+    "status": 0,
+    "stdout": "{\n  mode: 'undo+send',\n  nativeEditSupported: false,\n  undo: { ok: true },\n  send: { message: { msgId: 5001 }, attachment: [] }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"undo\",\"args\":[{\"msgId\":\"5001\",\"cliMsgId\":\"5101\"},\"200\",0]}\n{\"method\":\"sendMessage\",\"args\":[\"edited\",\"200\",0]}"
+  },
+  "msg upload": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"\",\"attachments\":[\"<HOME>/doc.txt\"]},\"200\",0]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "msg upload group": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"\",\"attachments\":[\"<HOME>/doc.txt\"]},\"300\",1]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "msg upload none": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Provide file and threadId (upload <file> <threadId>) or use --url.\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg recent user": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"200\",\n  \"threadType\": \"user\",\n  \"count\": 1,\n  \"messages\": [\n    {\n      \"msgId\": \"7001\",\n      \"cliMsgId\": \"7101\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"200\",\n      \"senderName\": \"\",\n      \"ts\": \"1767225600000\",\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"7001\",\n        \"cliMsgId\": \"7101\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"hi there\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,\"7001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "msg recent user text": {
+    "status": 0,
+    "stdout": "┌─────────┬────────┬──────────┬──────────┬────────────┬──────────┬────────────┬─────────────────┬───────────┬──────────┬────────────┐\n│ (index) │ msgId  │ cliMsgId │ threadId │ threadType │ senderId │ senderName │ ts              │ msgType   │ undo     │ content    │\n├─────────┼────────┼──────────┼──────────┼────────────┼──────────┼────────────┼─────────────────┼───────────┼──────────┼────────────┤\n│ 0       │ '7001' │ '7101'   │ '200'    │ 'user'     │ '200'    │ ''         │ '1767225600000' │ 'webchat' │ [Object] │ 'hi there' │\n└─────────┴────────┴──────────┴──────────┴────────────┴──────────┴────────────┴─────────────────┴───────────┴──────────┴────────────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "msg recent group": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"300\",\n  \"threadType\": \"group\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"6002\",\n      \"cliMsgId\": \"6102\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"1767225660000\",\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6002\",\n        \"cliMsgId\": \"6102\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"reply\"\n    },\n    {\n      \"msgId\": \"6001\",\n      \"cliMsgId\": \"6101\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6001\",\n        \"cliMsgId\": \"6101\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"hello group\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupChatHistory\",\"args\":[\"300\",5]}"
+  },
+  "msg recent bad source": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: --source must be one of: live, db, auto\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg recent db empty": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"200\",\n  \"threadType\": \"user\",\n  \"count\": 0,\n  \"messages\": []\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "msg pin": {
+    "status": 0,
+    "stdout": "{\n  threadId: '200',\n  threadType: 'user',\n  pinned: true,\n  response: { ok: true }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"setPinnedConversations\",\"args\":[true,\"200\",0]}"
+  },
+  "msg unpin group": {
+    "status": 0,
+    "stdout": "{\n  threadId: '300',\n  threadType: 'group',\n  pinned: false,\n  response: { ok: true }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"setPinnedConversations\",\"args\":[false,\"300\",1]}"
+  },
+  "msg list-pins": {
+    "status": 0,
+    "stdout": "┌─────────┬──────────┬────────┐\n│ (index) │ threadId │ pinned │\n├─────────┼──────────┼────────┤\n│ 0       │ '200'    │ true   │\n│ 1       │ 'g300'   │ true   │\n└─────────┴──────────┴────────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getPinConversations\",\"args\":[]}"
+  },
+  "msg list-pins json": {
+    "status": 0,
+    "stdout": "{\n  \"conversations\": [\n    \"200\",\n    \"g300\"\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getPinConversations\",\"args\":[]}"
+  },
+  "msg member-info": {
+    "status": 0,
+    "stdout": "{\n  userId: '200',\n  found: true,\n  profile: { userId: '200', displayName: 'Friend A' }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getUserInfo\",\"args\":[\"200\"]}"
+  },
+  "msg member-info json": {
+    "status": 0,
+    "stdout": "{\n  \"changed_profiles\": {\n    \"200_0\": {\n      \"userId\": \"200\",\n      \"displayName\": \"Friend A\"\n    }\n  }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getUserInfo\",\"args\":[\"200\"]}"
+  },
+  "group list": {
+    "status": 0,
+    "stdout": "┌─────────┬─────────┬───────────┬─────────────┬──────┐\n│ (index) │ groupId │ name      │ totalMember │ type │\n├─────────┼─────────┼───────────┼─────────────┼──────┤\n│ 0       │ '300'   │ 'Group X' │ 2           │ 1    │\n└─────────┴─────────┴───────────┴─────────────┴──────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}"
+  },
+  "group list json": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"groupId\": \"300\",\n    \"name\": \"Group X\",\n    \"totalMember\": 2,\n    \"type\": 1,\n    \"memberIds\": [\n      \"200\",\n      \"201\"\n    ],\n    \"currentMems\": [\n      {\n        \"id\": \"200\",\n        \"dName\": \"A in group\",\n        \"zaloName\": \"A\"\n      }\n    ],\n    \"setting\": {\n      \"blockName\": 0,\n      \"signAdminMsg\": 1,\n      \"joinAppr\": 0\n    }\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}"
+  },
+  "group info": {
+    "status": 0,
+    "stdout": "{\n  groupId: '300',\n  name: 'Group X',\n  totalMember: 2,\n  type: 1,\n  memberIds: [ '200', '201' ],\n  currentMems: [ { id: '200', dName: 'A in group', zaloName: 'A' } ],\n  setting: { blockName: 0, signAdminMsg: 1, joinAppr: 0 }\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[\"300\"]}"
+  },
+  "group members": {
+    "status": 0,
+    "stdout": "┌─────────┬────────┬──────────────┬──────────┬───────────┬───────────────┬───────────┐\n│ (index) │ userId │ displayName  │ zaloName │ avatar    │ accountStatus │ rawJson   │\n├─────────┼────────┼──────────────┼──────────┼───────────┼───────────────┼───────────┤\n│ 0       │ '200'  │ 'A in group' │ 'A'      │ undefined │ undefined     │ undefined │\n│ 1       │ '201'  │ ''           │ ''       │ undefined │ undefined     │ undefined │\n└─────────┴────────┴──────────────┴──────────┴───────────┴───────────────┴───────────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}"
+  },
+  "group members json": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"A in group\",\n    \"zaloName\": \"A\"\n  },\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\"\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}"
+  },
+  "group members missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Group not found: 399\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"399\"]]}"
+  },
+  "group create": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"createGroup\",\"args\":[{\"name\":\"New group\",\"members\":[\"200\",\"201\"]}]}"
+  },
+  "group rename": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"changeGroupName\",\"args\":[\"Renamed\",\"300\"]}"
+  },
+  "group avatar": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"changeGroupAvatar\",\"args\":[\"<HOME>/a.jpg\",\"300\"]}"
+  },
+  "group settings": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[\"300\"]}\n{\"method\":\"updateGroupSettings\",\"args\":[{\"blockName\":true,\"signAdminMsg\":true,\"setTopicOnly\":false,\"enableMsgHistory\":false,\"joinAppr\":false,\"lockCreatePost\":false,\"lockCreatePoll\":false,\"lockSendMsg\":false,\"lockViewMember\":false},\"300\"]}"
+  },
+  "group settings none": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Provide at least one setting option.\n",
+    "calls": ""
+  },
+  "group settings missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Group not found: 399\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupInfo\",\"args\":[\"399\"]}"
+  },
+  "group add": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addUserToGroup\",\"args\":[[\"202\",\"203\"],\"300\"]}"
+  },
+  "group remove": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"removeUserFromGroup\",\"args\":[[\"202\"],\"300\"]}"
+  },
+  "group add-deputy": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addGroupDeputy\",\"args\":[\"200\",\"300\"]}"
+  },
+  "group remove-deputy": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"removeGroupDeputy\",\"args\":[\"200\",\"300\"]}"
+  },
+  "group transfer": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"changeGroupOwner\",\"args\":[\"200\",\"300\"]}"
+  },
+  "group block": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"addGroupBlockedMember\",\"args\":[\"201\",\"300\"]}"
+  },
+  "group unblock": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"removeGroupBlockedMember\",\"args\":[\"201\",\"300\"]}"
+  },
+  "group blocked": {
+    "status": 0,
+    "stdout": "┌─────────┬───────┐\n│ (index) │ id    │\n├─────────┼───────┤\n│ 0       │ '201' │\n└─────────┴───────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupBlockedMember\",\"args\":[{},\"300\"]}"
+  },
+  "group enable-link": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"enableGroupLink\",\"args\":[\"300\"]}"
+  },
+  "group disable-link": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"disableGroupLink\",\"args\":[\"300\"]}"
+  },
+  "group link-detail": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getGroupLinkDetail\",\"args\":[\"300\"]}"
+  },
+  "group join-link": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"joinGroupLink\",\"args\":[\"https://zalo.me/g/abc\"]}"
+  },
+  "group pending": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getPendingGroupMembers\",\"args\":[\"300\"]}"
+  },
+  "group review approve": {
+    "status": 0,
+    "stdout": "approve success for user 200\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"reviewPendingMemberRequest\",\"args\":[{\"members\":\"200\",\"isApprove\":true},\"300\"]}"
+  },
+  "group review deny other": {
+    "status": 0,
+    "stdout": "{ '200': 0 }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"reviewPendingMemberRequest\",\"args\":[{\"members\":\"201\",\"isApprove\":false},\"300\"]}"
+  },
+  "group review bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Action must be \"approve\" or \"deny\".\n",
+    "calls": ""
+  },
+  "group leave": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"leaveGroup\",\"args\":[\"300\"]}"
+  },
+  "group disperse": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"disperseGroup\",\"args\":[\"300\"]}"
+  },
+  "group poll create": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"createPoll\",\"args\":[{\"question\":\"Lunch?\",\"options\":[\"Pho\",\"Bun\"],\"allowMultiChoices\":true,\"allowAddNewOption\":false,\"hideVotePreview\":false,\"isAnonymous\":false},\"300\"]}"
+  },
+  "group poll create bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Poll must include at least two options.\n",
+    "calls": ""
+  },
+  "group poll detail": {
+    "status": 0,
+    "stdout": "{\n  \"poll_id\": 77,\n  \"question\": \"Q?\"\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getPollDetail\",\"args\":[77]}"
+  },
+  "group poll vote": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"votePoll\",\"args\":[77,[1,2]]}"
+  },
+  "group poll lock": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"lockPoll\",\"args\":[77]}"
+  },
+  "group poll share": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sharePoll\",\"args\":[77]}"
+  },
+  "group poll detail bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Poll id must be a positive integer.\n",
+    "calls": ""
+  },
+  "friend list": {
+    "status": 0,
+    "stdout": "┌─────────┬────────┬─────────────┬──────────┬─────────┐\n│ (index) │ userId │ displayName │ username │ phone   │\n├─────────┼────────┼─────────────┼──────────┼─────────┤\n│ 0       │ '200'  │ 'Friend A'  │ 'fa'     │ '84911' │\n│ 1       │ '201'  │ 'Friend B'  │ 'fb'     │ '84922' │\n└─────────┴────────┴─────────────┴──────────┴─────────┘\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAllFriends\",\"args\":[]}"
+  },
+  "friend list json": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"Friend A\",\n    \"zaloName\": \"A\",\n    \"username\": \"fa\",\n    \"phoneNumber\": \"84911\",\n    \"isActive\": 1\n  },\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"Friend B\",\n    \"zaloName\": \"B\",\n    \"username\": \"fb\",\n    \"phoneNumber\": \"84922\",\n    \"isActive\": 0\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAllFriends\",\"args\":[]}"
+  },
+  "friend find phone": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"uid\": \"200\",\n    \"display_name\": \"Friend A\",\n    \"zalo_name\": \"A\",\n    \"avatar\": \"https://example.test/200.jpg\",\n    \"gender\": 0,\n    \"userId\": \"200\"\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"findUser\",\"args\":[\"84911\"]}"
+  },
+  "friend find username": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"uid\": \"201\",\n    \"display_name\": \"Friend B\",\n    \"zalo_name\": \"B\",\n    \"avatar\": \"https://example.test/201.jpg\",\n    \"userId\": \"201\"\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"findUserByUsername\",\"args\":[\"fb\"]}"
+  },
+  "friend find cache fallback": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"Friend A\",\n    \"zaloName\": \"A\",\n    \"username\": \"fa\",\n    \"phoneNumber\": \"84911\",\n    \"isActive\": 1\n  },\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"Friend B\",\n    \"zaloName\": \"B\",\n    \"username\": \"fb\",\n    \"phoneNumber\": \"84922\",\n    \"isActive\": 0\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"findUserByUsername\",\"args\":[\"friend\"]}"
+  },
+  "friend online": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"200\",\n    \"status\": \"\"\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getFriendOnlines\",\"args\":[]}"
+  },
+  "friend online fallback": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"200\",\n    \"status\": \"online\",\n    \"displayName\": \"Friend A\",\n    \"source\": \"fallback_active_flags\"\n  }\n]\n",
+    "stderr": "Warning: friend online fallback used (bad payload)\n",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getFriendOnlines\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}"
+  },
+  "friend recommendations": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"dataInfo\": {\n      \"userId\": \"202\"\n    }\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getFriendRecommendations\",\"args\":[]}"
+  },
+  "friend add": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendFriendRequest\",\"args\":[\"Hi!\",\"202\"]}"
+  },
+  "friend accept": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"acceptFriendRequest\",\"args\":[\"202\"]}"
+  },
+  "friend reject": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"rejectFriendRequest\",\"args\":[\"202\"]}"
+  },
+  "friend cancel": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"undoFriendRequest\",\"args\":[\"202\"]}"
+  },
+  "friend sent": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getSentFriendRequest\",\"args\":[]}"
+  },
+  "friend request-status": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getFriendRequestStatus\",\"args\":[\"202\"]}"
+  },
+  "friend remove": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"removeFriend\",\"args\":[\"202\"]}"
+  },
+  "friend alias": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"changeFriendAlias\",\"args\":[\"Alias A\",\"200\"]}"
+  },
+  "friend remove-alias": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"removeFriendAlias\",\"args\":[\"200\"]}"
+  },
+  "friend aliases": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getAliasList\",\"args\":[]}"
+  },
+  "friend block": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"blockUser\",\"args\":[\"201\"]}"
+  },
+  "friend unblock": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"unblockUser\",\"args\":[\"201\"]}"
+  },
+  "friend block-feed": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"blockViewFeed\",\"args\":[true,\"201\"]}"
+  },
+  "friend unblock-feed": {
+    "status": 0,
+    "stdout": "{ ok: true }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"blockViewFeed\",\"args\":[false,\"201\"]}"
+  },
+  "friend boards": {
+    "status": 0,
+    "stdout": "{\n  \"ok\": true\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getFriendBoardList\",\"args\":[\"300\"]}"
+  },
+  "sticker search": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"id\": 10,\n    \"url\": \"https://example.test/s10.png\",\n    \"cateId\": 20,\n    \"type\": 7\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"searchSticker\",\"args\":[\"cat\",5]}\n{\"method\":\"getStickersDetail\",\"args\":[[10]]}"
+  },
+  "sticker search fallback": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"id\": 10,\n    \"url\": \"https://example.test/s10.png\",\n    \"cateId\": 20,\n    \"type\": 7\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"searchSticker\",\"args\":[\"cat\",40]}\n{\"method\":\"getStickers\",\"args\":[\"cat\"]}\n{\"method\":\"getStickersDetail\",\"args\":[[10]]}"
+  },
+  "sticker search empty": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Keyword is required.\n",
+    "calls": ""
+  },
+  "sticker detail": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"id\": 10,\n    \"url\": \"https://example.test/s10.png\",\n    \"cateId\": 20,\n    \"type\": 7\n  }\n]\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"getStickersDetail\",\"args\":[[10]]}"
+  },
+  "sticker detail bad": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: At least one sticker id is required.\n",
+    "calls": ""
+  },
+  "db status": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"enabled\": false,\n  \"path\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"exists\": false,\n  \"configuredPath\": null,\n  \"messageCount\": 0,\n  \"threadCount\": 0,\n  \"groupCount\": 0,\n  \"userCount\": 0,\n  \"syncStates\": {\n    \"total\": 0,\n    \"synced\": 0,\n    \"errors\": 0\n  },\n  \"lastMessageAtMs\": null,\n  \"updatedAt\": \"<ISO>\"\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db me info empty": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: No stored self profile in DB. Run `openzca db sync` first.\n",
+    "calls": ""
+  },
+  "db scenario: db enable": {
+    "status": 0,
+    "stdout": "{\n  enabled: true,\n  path: '<HOME>/profiles/t/messages.sqlite',\n  exists: true,\n  messageCount: 0,\n  threadCount: 0,\n  groupCount: 0,\n  userCount: 0,\n  lastMessageAtMs: undefined,\n  updatedAt: '<ISO>'\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db sync friends": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"groupsSynced\": 0,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 2,\n  \"chatsSynced\": 0,\n  \"dmMessagesImported\": 0,\n  \"syncState\": [\n    {\n      \"kind\": \"friends\",\n      \"imported\": 2\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}"
+  },
+  "db scenario: db sync groups": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"groupsSynced\": 1,\n  \"groupMessagesImported\": 2,\n  \"friendsSynced\": 0,\n  \"chatsSynced\": 0,\n  \"dmMessagesImported\": 0,\n  \"syncState\": [\n    {\n      \"kind\": \"groups\",\n      \"groups\": 1,\n      \"imported\": 2,\n      \"completeness\": \"window\",\n      \"stopReason\": \"window_topoff:listener_incomplete\",\n      \"pagesRequested\": 2,\n      \"topoffErrors\": []\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,\"6001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}\n{\"method\":\"getGroupChatHistory\",\"args\":[\"300\",200]}"
+  },
+  "db scenario: db sync chat": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"windowCount\": 10,\n  \"groupsSynced\": 0,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 0,\n  \"chatsSynced\": 1,\n  \"dmMessagesImported\": 1,\n  \"syncState\": [\n    {\n      \"kind\": \"chat\",\n      \"chatId\": \"200\",\n      \"rawThreadId\": \"200\",\n      \"imported\": 1,\n      \"completeness\": \"best_effort\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,\"7001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "db scenario: db sync group": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"groupsSynced\": 1,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 0,\n  \"chatsSynced\": 0,\n  \"dmMessagesImported\": 0,\n  \"syncState\": [\n    {\n      \"kind\": \"groups\",\n      \"groups\": 1,\n      \"imported\": 0,\n      \"completeness\": \"complete\",\n      \"stopReason\": \"exhausted\",\n      \"pagesRequested\": 2,\n      \"topoffErrors\": []\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,\"6001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}\n{\"method\":\"getGroupChatHistory\",\"args\":[\"300\",200]}"
+  },
+  "db scenario: db sync chats": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"windowCount\": 10,\n  \"groupsSynced\": 0,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 2,\n  \"chatsSynced\": 2,\n  \"dmMessagesImported\": 2,\n  \"syncState\": [\n    {\n      \"kind\": \"friends\",\n      \"imported\": 2\n    },\n    {\n      \"kind\": \"chats\",\n      \"imported\": 2,\n      \"chats\": 2,\n      \"completeness\": \"best_effort\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,\"7001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "db scenario: db sync all": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"windowCount\": 10,\n  \"groupsSynced\": 1,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 2,\n  \"chatsSynced\": 2,\n  \"dmMessagesImported\": 2,\n  \"syncState\": [\n    {\n      \"kind\": \"friends\",\n      \"imported\": 2\n    },\n    {\n      \"kind\": \"groups\",\n      \"groups\": 1,\n      \"imported\": 0,\n      \"completeness\": \"complete\",\n      \"stopReason\": \"exhausted\",\n      \"pagesRequested\": 2,\n      \"topoffErrors\": []\n    },\n    {\n      \"kind\": \"chats\",\n      \"imported\": 2,\n      \"chats\": 2,\n      \"completeness\": \"best_effort\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,\"6001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}\n{\"method\":\"getGroupChatHistory\",\"args\":[\"300\",200]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,\"7001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "db scenario: db sync (root)": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"dbPath\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"windowCount\": 10,\n  \"groupsSynced\": 1,\n  \"groupMessagesImported\": 0,\n  \"friendsSynced\": 2,\n  \"chatsSynced\": 2,\n  \"dmMessagesImported\": 2,\n  \"syncState\": [\n    {\n      \"kind\": \"friends\",\n      \"imported\": 2\n    },\n    {\n      \"kind\": \"groups\",\n      \"groups\": 1,\n      \"imported\": 0,\n      \"completeness\": \"complete\",\n      \"stopReason\": \"exhausted\",\n      \"pagesRequested\": 2,\n      \"topoffErrors\": []\n    },\n    {\n      \"kind\": \"chats\",\n      \"imported\": 2,\n      \"chats\": 2,\n      \"completeness\": \"best_effort\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getPinConversations\",\"args\":[]}\n{\"method\":\"getHiddenConversations\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}\n{\"method\":\"getGroupMembersInfo\",\"args\":[[\"200\",\"201\"]]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[1,\"6001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}\n{\"method\":\"getGroupChatHistory\",\"args\":[\"300\",200]}\n{\"method\":\"listener.start\",\"args\":[null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,null]}\n{\"method\":\"listener.requestOldMessages\",\"args\":[0,\"7001\"]}\n{\"method\":\"listener.stop\",\"args\":[]}"
+  },
+  "db scenario: db msg send persists": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"stored text\"},\"200\",0]}"
+  },
+  "db scenario: db status after": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"enabled\": true,\n  \"path\": \"<HOME>/profiles/t/messages.sqlite\",\n  \"exists\": true,\n  \"configuredPath\": null,\n  \"messageCount\": 5,\n  \"threadCount\": 3,\n  \"groupCount\": 1,\n  \"userCount\": 2,\n  \"syncStates\": {\n    \"total\": 3,\n    \"synced\": 3,\n    \"errors\": 0\n  },\n  \"lastMessageAtMs\": <NOW_MS>,\n  \"updatedAt\": \"<ISO>\"\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db status text": {
+    "status": 0,
+    "stdout": "{\n  profile: 't',\n  enabled: true,\n  path: '<HOME>/profiles/t/messages.sqlite',\n  exists: true,\n  configuredPath: null,\n  messageCount: 5,\n  threadCount: 3,\n  groupCount: 1,\n  userCount: 2,\n  syncStates: { total: 3, synced: 3, errors: 0 },\n  lastMessageAtMs: <NOW_MS>,\n  updatedAt: '<ISO>'\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db me info": {
+    "status": 0,
+    "stdout": "{\n  \"userId\": \"100000000000000001\",\n  \"displayName\": \"Fake Me\",\n  \"zaloName\": \"fakeme\",\n  \"username\": \"fakeme\",\n  \"avatar\": \"https://example.test/me.jpg\",\n  \"phoneNumber\": \"84900000000\",\n  \"sdob\": \"1990-01-02\",\n  \"gender\": 0\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db me id": {
+    "status": 0,
+    "stdout": "100000000000000001\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db group list": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"threadId\": \"300\",\n    \"rawThreadId\": \"300\",\n    \"threadType\": \"group\",\n    \"title\": \"Group X\",\n    \"messageCount\": 2,\n    \"firstMessageAtMs\": 1767225600000,\n    \"lastMessageAtMs\": 1767225660000,\n    \"memberCount\": 2,\n    \"isPinned\": false,\n    \"isHidden\": false,\n    \"isArchived\": false\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db group info": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"300\",\n  \"rawThreadId\": \"300\",\n  \"threadType\": \"group\",\n  \"title\": \"Group X\",\n  \"messageCount\": 2,\n  \"firstMessageAtMs\": 1767225600000,\n  \"lastMessageAtMs\": 1767225660000,\n  \"memberCount\": 2,\n  \"isPinned\": false,\n  \"isHidden\": false,\n  \"isArchived\": false,\n  \"raw\": {\n    \"groupId\": \"300\",\n    \"name\": \"Group X\",\n    \"totalMember\": 2,\n    \"type\": 1,\n    \"memberIds\": [\n      \"200\",\n      \"201\"\n    ],\n    \"currentMems\": [\n      {\n        \"id\": \"200\",\n        \"dName\": \"A in group\",\n        \"zaloName\": \"A\"\n      }\n    ],\n    \"setting\": {\n      \"blockName\": 0,\n      \"signAdminMsg\": 1,\n      \"joinAppr\": 0\n    }\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db group info missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Group not found in DB: 399\n",
+    "calls": ""
+  },
+  "db scenario: db group members": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\",\n    \"snapshotAtMs\": <NOW_MS>\n  },\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"A in group\",\n    \"zaloName\": \"A\",\n    \"snapshotAtMs\": <NOW_MS>\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db group messages": {
+    "status": 0,
+    "stdout": "{\n  \"groupId\": \"300\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"6001\",\n      \"cliMsgId\": \"6101\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"timestampMs\": 1767225600000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6001\",\n        \"cliMsgId\": \"6101\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"hello group\",\n      \"rawThreadId\": \"300\",\n      \"source\": \"sync_group\"\n    },\n    {\n      \"msgId\": \"6002\",\n      \"cliMsgId\": \"6102\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"1767225660000\",\n      \"timestampMs\": 1767225660000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6002\",\n        \"cliMsgId\": \"6102\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"reply\",\n      \"rawThreadId\": \"300\",\n      \"source\": \"sync_group\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db group messages range": {
+    "status": 0,
+    "stdout": "{\n  \"groupId\": \"300\",\n  \"count\": 1,\n  \"messages\": [\n    {\n      \"msgId\": \"6001\",\n      \"cliMsgId\": \"6101\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"timestampMs\": 1767225600000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6001\",\n        \"cliMsgId\": \"6101\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"hello group\",\n      \"rawThreadId\": \"300\",\n      \"source\": \"sync_group\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db contact list": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend B\",\n    \"chatId\": \"201\",\n    \"messageCount\": 1,\n    \"lastMessageAtMs\": 1767225610000\n  },\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"A in group\",\n    \"zaloName\": \"A\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend A\",\n    \"chatId\": \"200\",\n    \"messageCount\": 2,\n    \"lastMessageAtMs\": <NOW_MS>\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db contact find": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend B\",\n    \"chatId\": \"201\",\n    \"messageCount\": 1,\n    \"lastMessageAtMs\": 1767225610000\n  },\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"A in group\",\n    \"zaloName\": \"A\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend A\",\n    \"chatId\": \"200\",\n    \"messageCount\": 2,\n    \"lastMessageAtMs\": <NOW_MS>\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db contact info": {
+    "status": 0,
+    "stdout": "{\n  \"userId\": \"200\",\n  \"displayName\": \"A in group\",\n  \"zaloName\": \"A\",\n  \"relationship\": \"friend\",\n  \"firstSeenAtMs\": <NOW_MS>,\n  \"lastSeenAtMs\": <NOW_MS>,\n  \"title\": \"Friend A\",\n  \"chatId\": \"200\",\n  \"messageCount\": 2,\n  \"lastMessageAtMs\": <NOW_MS>,\n  \"raw\": {\n    \"userId\": \"200\",\n    \"displayName\": \"Friend A\",\n    \"zaloName\": \"A\",\n    \"username\": \"fa\",\n    \"phoneNumber\": \"84911\",\n    \"isActive\": 1\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db contact messages": {
+    "status": 0,
+    "stdout": "{\n  \"userId\": \"200\",\n  \"chatId\": \"200\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"5001\",\n      \"cliMsgId\": \"\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"<NOW_MS>\",\n      \"timestampMs\": <NOW_MS>,\n      \"msgType\": \"text\",\n      \"undo\": {\n        \"msgId\": \"5001\",\n        \"cliMsgId\": \"\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"stored text\",\n      \"rawThreadId\": \"200\",\n      \"toId\": \"200\",\n      \"source\": \"send\"\n    },\n    {\n      \"msgId\": \"7001\",\n      \"cliMsgId\": \"7101\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"timestampMs\": 1767225600000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"7001\",\n        \"cliMsgId\": \"7101\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"hi there\",\n      \"rawThreadId\": \"200\",\n      \"source\": \"sync_dm_best_effort\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db friend list": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend B\",\n    \"chatId\": \"201\",\n    \"messageCount\": 1,\n    \"lastMessageAtMs\": 1767225610000\n  },\n  {\n    \"userId\": \"200\",\n    \"displayName\": \"A in group\",\n    \"zaloName\": \"A\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend A\",\n    \"chatId\": \"200\",\n    \"messageCount\": 2,\n    \"lastMessageAtMs\": <NOW_MS>\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db friend find": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"userId\": \"201\",\n    \"displayName\": \"\",\n    \"zaloName\": \"\",\n    \"relationship\": \"friend\",\n    \"firstSeenAtMs\": <NOW_MS>,\n    \"lastSeenAtMs\": <NOW_MS>,\n    \"title\": \"Friend B\",\n    \"chatId\": \"201\",\n    \"messageCount\": 1,\n    \"lastMessageAtMs\": 1767225610000\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db friend info missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Friend not found in DB: 999\n",
+    "calls": ""
+  },
+  "db scenario: db friend messages": {
+    "status": 0,
+    "stdout": "{\n  \"userId\": \"200\",\n  \"chatId\": \"200\",\n  \"count\": 1,\n  \"messages\": [\n    {\n      \"msgId\": \"5001\",\n      \"cliMsgId\": \"\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"<NOW_MS>\",\n      \"timestampMs\": <NOW_MS>,\n      \"msgType\": \"text\",\n      \"undo\": {\n        \"msgId\": \"5001\",\n        \"cliMsgId\": \"\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"stored text\",\n      \"rawThreadId\": \"200\",\n      \"toId\": \"200\",\n      \"source\": \"send\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat list": {
+    "status": 0,
+    "stdout": "[\n  {\n    \"threadId\": \"200\",\n    \"rawThreadId\": \"200\",\n    \"threadType\": \"user\",\n    \"title\": \"Friend A\",\n    \"peerId\": \"200\",\n    \"messageCount\": 2,\n    \"firstMessageAtMs\": 1767225600000,\n    \"lastMessageAtMs\": <NOW_MS>,\n    \"memberCount\": 0,\n    \"isPinned\": false,\n    \"isHidden\": false,\n    \"isArchived\": false\n  },\n  {\n    \"threadId\": \"300\",\n    \"rawThreadId\": \"300\",\n    \"threadType\": \"group\",\n    \"title\": \"Group X\",\n    \"messageCount\": 2,\n    \"firstMessageAtMs\": 1767225600000,\n    \"lastMessageAtMs\": 1767225660000,\n    \"memberCount\": 2,\n    \"isPinned\": false,\n    \"isHidden\": false,\n    \"isArchived\": false\n  },\n  {\n    \"threadId\": \"201\",\n    \"rawThreadId\": \"201\",\n    \"threadType\": \"user\",\n    \"title\": \"Friend B\",\n    \"peerId\": \"201\",\n    \"messageCount\": 1,\n    \"firstMessageAtMs\": 1767225610000,\n    \"lastMessageAtMs\": 1767225610000,\n    \"memberCount\": 0,\n    \"isPinned\": false,\n    \"isHidden\": false,\n    \"isArchived\": false\n  }\n]\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat info": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"200\",\n  \"rawThreadId\": \"200\",\n  \"threadType\": \"user\",\n  \"title\": \"Friend A\",\n  \"peerId\": \"200\",\n  \"messageCount\": 2,\n  \"firstMessageAtMs\": 1767225600000,\n  \"lastMessageAtMs\": <NOW_MS>,\n  \"memberCount\": 0,\n  \"isPinned\": false,\n  \"isHidden\": false,\n  \"isArchived\": false,\n  \"raw\": {\n    \"userId\": \"200\",\n    \"displayName\": \"Friend A\",\n    \"zaloName\": \"A\",\n    \"username\": \"fa\",\n    \"phoneNumber\": \"84911\",\n    \"isActive\": 1\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat info group": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"300\",\n  \"rawThreadId\": \"300\",\n  \"threadType\": \"group\",\n  \"title\": \"Group X\",\n  \"messageCount\": 2,\n  \"firstMessageAtMs\": 1767225600000,\n  \"lastMessageAtMs\": 1767225660000,\n  \"memberCount\": 2,\n  \"isPinned\": false,\n  \"isHidden\": false,\n  \"isArchived\": false,\n  \"raw\": {\n    \"groupId\": \"300\",\n    \"name\": \"Group X\",\n    \"totalMember\": 2,\n    \"type\": 1,\n    \"memberIds\": [\n      \"200\",\n      \"201\"\n    ],\n    \"currentMems\": [\n      {\n        \"id\": \"200\",\n        \"dName\": \"A in group\",\n        \"zaloName\": \"A\"\n      }\n    ],\n    \"setting\": {\n      \"blockName\": 0,\n      \"signAdminMsg\": 1,\n      \"joinAppr\": 0\n    }\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat messages": {
+    "status": 0,
+    "stdout": "{\n  \"chatId\": \"200\",\n  \"threadType\": \"user\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"7001\",\n      \"cliMsgId\": \"7101\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"timestampMs\": 1767225600000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"7001\",\n        \"cliMsgId\": \"7101\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"hi there\",\n      \"rawThreadId\": \"200\",\n      \"source\": \"sync_dm_best_effort\"\n    },\n    {\n      \"msgId\": \"5001\",\n      \"cliMsgId\": \"\",\n      \"threadId\": \"200\",\n      \"threadType\": \"user\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"<NOW_MS>\",\n      \"timestampMs\": <NOW_MS>,\n      \"msgType\": \"text\",\n      \"undo\": {\n        \"msgId\": \"5001\",\n        \"cliMsgId\": \"\",\n        \"threadId\": \"200\",\n        \"group\": false\n      },\n      \"content\": \"stored text\",\n      \"rawThreadId\": \"200\",\n      \"toId\": \"200\",\n      \"source\": \"send\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat alias": {
+    "status": 0,
+    "stdout": "{\n  \"chatId\": \"300\",\n  \"threadType\": \"group\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"6002\",\n      \"cliMsgId\": \"6102\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"1767225660000\",\n      \"timestampMs\": 1767225660000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6002\",\n        \"cliMsgId\": \"6102\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"reply\",\n      \"rawThreadId\": \"300\",\n      \"source\": \"sync_group\"\n    },\n    {\n      \"msgId\": \"6001\",\n      \"cliMsgId\": \"6101\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"timestampMs\": 1767225600000,\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6001\",\n        \"cliMsgId\": \"6101\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"hello group\",\n      \"rawThreadId\": \"300\",\n      \"source\": \"sync_group\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db chat messages bad range": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Use either --since for a rolling window or --from/--to for an explicit range, not both.\n",
+    "calls": ""
+  },
+  "db scenario: db message get": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"300\",\n  \"rawThreadId\": \"300\",\n  \"threadType\": \"group\",\n  \"msgId\": \"6001\",\n  \"cliMsgId\": \"6101\",\n  \"senderId\": \"200\",\n  \"senderName\": \"A in group\",\n  \"timestampMs\": 1767225600000,\n  \"msgType\": \"webchat\",\n  \"content\": \"hello group\",\n  \"source\": \"sync_group\",\n  \"rawMessage\": {\n    \"msgId\": \"6001\",\n    \"cliMsgId\": \"6101\",\n    \"uidFrom\": \"200\",\n    \"dName\": \"A in group\",\n    \"ts\": \"1767225600000\",\n    \"msgType\": \"webchat\",\n    \"content\": \"hello group\"\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db message get missing": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "Error: Message not found in DB: nope\n",
+    "calls": ""
+  },
+  "db scenario: db msg recent db": {
+    "status": 0,
+    "stdout": "{\n  \"threadId\": \"300\",\n  \"threadType\": \"group\",\n  \"count\": 2,\n  \"messages\": [\n    {\n      \"msgId\": \"6002\",\n      \"cliMsgId\": \"6102\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"100000000000000001\",\n      \"senderName\": \"\",\n      \"ts\": \"1767225660000\",\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6002\",\n        \"cliMsgId\": \"6102\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"reply\"\n    },\n    {\n      \"msgId\": \"6001\",\n      \"cliMsgId\": \"6101\",\n      \"threadId\": \"300\",\n      \"threadType\": \"group\",\n      \"senderId\": \"200\",\n      \"senderName\": \"A in group\",\n      \"ts\": \"1767225600000\",\n      \"msgType\": \"webchat\",\n      \"undo\": {\n        \"msgId\": \"6001\",\n        \"cliMsgId\": \"6101\",\n        \"threadId\": \"300\",\n        \"group\": true\n      },\n      \"content\": \"hello group\"\n    }\n  ]\n}\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}"
+  },
+  "db scenario: db msg send reply-id": {
+    "status": 0,
+    "stdout": "{ message: { msgId: 5001 }, attachment: [] }\n",
+    "stderr": "",
+    "calls": "{\"method\":\"login\",\"args\":[{\"selfListen\":false,\"hasCookie\":true}]}\n{\"method\":\"sendMessage\",\"args\":[{\"msg\":\"answer\",\"quote\":{\"content\":\"hello group\",\"msgType\":\"webchat\",\"uidFrom\":\"200\",\"msgId\":\"6001\",\"cliMsgId\":\"6101\",\"ts\":\"1767225600000\",\"ttl\":0}},\"300\",1]}"
+  },
+  "db scenario: db disable": {
+    "status": 0,
+    "stdout": "{\n  enabled: false,\n  path: '<HOME>/profiles/t/messages.sqlite',\n  exists: true,\n  messageCount: 6,\n  threadCount: 3,\n  groupCount: 1,\n  userCount: 2,\n  lastMessageAtMs: <NOW_MS>,\n  updatedAt: '<ISO>'\n}\n",
+    "stderr": "",
+    "calls": ""
+  },
+  "db scenario: db reset": {
+    "status": 0,
+    "stdout": "{\n  \"profile\": \"t\",\n  \"removedPaths\": [\n    \"<HOME>/profiles/t/messages.sqlite\"\n  ],\n  \"droppedConfig\": false,\n  \"status\": {\n    \"enabled\": false,\n    \"path\": \"<HOME>/profiles/t/messages.sqlite\",\n    \"exists\": false,\n    \"messageCount\": 0,\n    \"threadCount\": 0,\n    \"groupCount\": 0,\n    \"userCount\": 0\n  }\n}\n",
+    "stderr": "",
+    "calls": ""
+  }
+}
