@@ -16,7 +16,19 @@ import {
 import { isFfmpegAvailable, planVideoSendMode, sendNativeVideo } from "../video-send.js";
 import { getVoicePublishCommandFromEnv, normalizeVoiceForPublish, publishVoiceFile } from "../voice-send.js";
 import { listGroupMentionMembers, parseReaction, resolveUploadThreadType } from "../zalo-directory.js";
-import { badRequest, type OpContext } from "./context.js";
+import {
+  buildSincePayloads,
+  crawlMessagesSince,
+  isSinceComplete,
+  SINCE_DEFAULT_LOOKBACK_MS,
+  SINCE_DEFAULT_MAX_PAGES,
+  SINCE_MAX_PAGES_LIMIT,
+  type SinceStopReason,
+  type SinceStream,
+} from "../msg-since.js";
+import type { ListenMessagePayload } from "../listen-payload.js";
+import { createStickerUrlResolver } from "../sticker.js";
+import { badRequest, OpError, type OpContext } from "./context.js";
 
 type GroupFlag = { group?: boolean };
 
@@ -861,6 +873,105 @@ export async function msgRecent(ctx: OpContext, input: MsgRecentInput): Promise<
     count: rows.length,
     messages: rows,
   };
+}
+
+export type MsgSinceInput = { ts: string | number; maxPages?: string | number };
+
+export type MsgSinceResult = {
+  messages: ListenMessagePayload[];
+  complete: boolean;
+  oldestTs: number | null;
+  pages: Record<SinceStream, number>;
+  stopReason: Record<SinceStream, SinceStopReason>;
+};
+
+/** Profiles with a `msg since` running in this process: one at a time per profile. */
+const sinceRunning = new Set<string>();
+
+function parseSinceTs(value: string | number | undefined): number {
+  const text = typeof value === "number" ? String(value) : (value ?? "").trim();
+  if (!/^\d{1,16}$/.test(text)) {
+    throw badRequest("ts must be a Unix time in milliseconds (an integer).");
+  }
+  const ts = Number(text);
+  if (!Number.isSafeInteger(ts)) {
+    throw badRequest("ts must be a Unix time in milliseconds (an integer).");
+  }
+  return ts;
+}
+
+function parseSinceMaxPages(value: string | number | undefined): number {
+  if (value === undefined || value === "") return SINCE_DEFAULT_MAX_PAGES;
+  const text = String(value).trim();
+  const pages = /^\d{1,6}$/.test(text) ? Number(text) : Number.NaN;
+  if (!Number.isInteger(pages) || pages < 1 || pages > SINCE_MAX_PAGES_LIMIT) {
+    throw badRequest(`maxPages must be an integer from 1 to ${SINCE_MAX_PAGES_LIMIT}.`);
+  }
+  return pages;
+}
+
+export function sinceMaxLookbackMs(): number {
+  const raw = process.env.OPENZCA_SINCE_MAX_LOOKBACK_MS?.trim();
+  if (!raw) return SINCE_DEFAULT_LOOKBACK_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : SINCE_DEFAULT_LOOKBACK_MS;
+}
+
+/** Validates `msg since` input without calling Zalo (the server checks it before queueing). */
+export function validateMsgSinceInput(input: MsgSinceInput, now = Date.now()): { sinceMs: number; maxPages: number } {
+  const sinceMs = parseSinceTs(input.ts);
+  const maxPages = parseSinceMaxPages(input.maxPages);
+  const lookback = sinceMaxLookbackMs();
+  if (now - sinceMs > lookback) {
+    throw badRequest(
+      `ts is more than ${lookback} ms in the past (OPENZCA_SINCE_MAX_LOOKBACK_MS); ask for a later ts.`,
+    );
+  }
+  return { sinceMs, maxPages };
+}
+
+/**
+ * Every message (DMs and groups, own messages included) with ts >= input.ts, as the payloads
+ * `listen --raw` emits, oldest first. Reads old_messages pages through ctx.ws (listen.sock when a
+ * listener runs, otherwise a short WebSocket lease).
+ */
+export async function msgSince(ctx: OpContext, input: MsgSinceInput): Promise<MsgSinceResult> {
+  const { sinceMs, maxPages } = validateMsgSinceInput(input);
+  if (sinceRunning.has(ctx.profile)) {
+    throw new OpError("conflict", `A \`msg since\` request already runs for profile "${ctx.profile}".`);
+  }
+  sinceRunning.add(ctx.profile);
+  try {
+    const api = await ctx.getApi();
+    const selfId = String(api.getOwnId() ?? "");
+    const listener = await ctx.ws.historyListener(api);
+    let crawl;
+    try {
+      crawl = await crawlMessagesSince(listener, { sinceMs, maxPages, selfId });
+    } catch (error) {
+      if (error instanceof OpError) throw error;
+      throw new OpError(
+        "zalo_error",
+        `Reading message history failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    const resolveStickerUrl = createStickerUrlResolver((id) => api.getStickersDetail(id));
+    const messages = await buildSincePayloads(crawl.messages, { resolveStickerUrl });
+    writeDebugLine(
+      "msg.since.done",
+      { profile: ctx.profile, sinceMs, maxPages, pages: crawl.pages, stopReason: crawl.stopReason, count: messages.length },
+      ctx.scope,
+    );
+    return {
+      messages,
+      complete: isSinceComplete(crawl.stopReason),
+      oldestTs: crawl.oldestTs,
+      pages: crawl.pages,
+      stopReason: crawl.stopReason,
+    };
+  } finally {
+    sinceRunning.delete(ctx.profile);
+  }
 }
 
 export async function msgPin(ctx: OpContext, input: GroupFlag & { threadId: string; pinned: boolean }): Promise<unknown> {

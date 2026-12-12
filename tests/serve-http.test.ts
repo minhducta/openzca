@@ -353,6 +353,68 @@ test("request validation", async (t) => {
   assert.equal(calls.filter((entry) => entry.method === "sendMessage").length, 0);
 });
 
+test("msg since", async (t) => {
+  const now = Date.now();
+  const recent = (offsetMs: number) => String(now - offsetMs);
+  const fixture = fixtureWith(
+    {},
+    {
+      oldMessages: {
+        user: [
+          { threadId: "200", type: 0, data: { msgId: "9002", cliMsgId: "9102", uidFrom: "0", idTo: "200", ts: recent(1_000), msgType: "webchat", content: "mine" } },
+          { threadId: "200", type: 0, data: { msgId: "9001", cliMsgId: "9101", uidFrom: "200", idTo: ME, dName: "Friend A", ts: recent(5_000), msgType: "webchat", content: "hi" } },
+        ],
+        group: [
+          { threadId: "300", type: 1, data: { msgId: "9003", cliMsgId: "9103", uidFrom: "201", idTo: "300", dName: "B", ts: recent(3_000), msgType: "webchat", content: "group hi" } },
+          { threadId: "300", type: 1, data: { msgId: "9000", cliMsgId: "9100", uidFrom: "201", idTo: "300", ts: recent(600_000), msgType: "webchat", content: "too old" } },
+        ],
+      },
+      delays: { "listener.requestOldMessages": 100 },
+    },
+  );
+  const { app, base } = await start({}, { fixture });
+  t.after(() => app.close());
+  const since = (query: string) => call(base, "GET", `/v1/profiles/t/msg/since${query}`);
+
+  await t.test("messages since ts, oldest first, in the listen --raw shape", async () => {
+    const reply = await since(`?ts=${now - 60_000}`);
+    assert.equal(reply.status, 200, reply.text);
+    assert.deepEqual(
+      reply.body.messages.map((message: any) => message.msgId),
+      ["9001", "9003", "9002"],
+    );
+    assert.equal(reply.body.complete, true);
+    assert.deepEqual(reply.body.stopReason, { user: "empty", group: "reached_ts" });
+    assert.deepEqual(reply.body.pages, { user: 2, group: 1 });
+    assert.equal(reply.body.oldestTs, now - 600_000);
+    const own = reply.body.messages.find((message: any) => message.msgId === "9002");
+    assert.equal(own.senderId, ME);
+    assert.equal(own.metadata.isGroup, false);
+    assert.equal(own.chatType, "user");
+    const group = reply.body.messages.find((message: any) => message.msgId === "9003");
+    assert.equal(group.metadata.isGroup, true);
+    assert.equal(group.ts, recent(3_000));
+    assert.equal(group.timestamp, Math.floor((now - 3_000) / 1000));
+  });
+
+  await t.test("ts is required, an integer, and not too old; maxPages is 1-200", async () => {
+    for (const query of ["", "?ts=", "?ts=abc", "?ts=1.5", `?ts=${now - 73 * 3600_000}`, `?ts=${now}&maxPages=500`, `?ts=${now}&maxPages=0`, `?ts=${now}&bogus=1`]) {
+      const reply = await since(query);
+      assert.equal(reply.status, 400, `${query}: ${reply.text}`);
+      assert.equal(reply.body.error.code, "bad_request");
+    }
+  });
+
+  await t.test("one msg since per profile at a time", async () => {
+    const [first, second] = await Promise.all([since(`?ts=${now - 60_000}`), since(`?ts=${now - 60_000}`)]);
+    const statuses = [first.status, second.status].sort();
+    assert.deepEqual(statuses, [200, 409]);
+    const conflict = first.status === 409 ? first : second;
+    assert.equal(conflict.body.error.code, "conflict");
+    assert.equal((await since(`?ts=${now - 60_000}`)).status, 200);
+  });
+});
+
 test("errors map to the documented codes and never leak secrets", async (t) => {
   const { app, base } = await start(
     {},

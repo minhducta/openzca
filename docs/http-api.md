@@ -246,7 +246,7 @@ Limits: `OPENZCA_SERVE_UPLOAD_LIMIT` per request, 10 files.
 ## 8. Working next to `zca listen`
 
 Zalo allows one WebSocket per account session. Uploads of files other than images (`msg upload`, `msg voice`,
-`msg video`) and history reads (`msg recent` for DMs, `db sync`) need that WebSocket. The server never opens a
+`msg video`) and history reads (`msg recent` for DMs, `msg since`, `db sync`) need that WebSocket. The server never opens a
 second one:
 
 - **`zca listen` runs for the profile** (this openzca version): the server sends that work through the listener's
@@ -329,6 +329,7 @@ Profile endpoints (paths after `/v1/profiles/{p}`; `*` = required). Lane: **R** 
 | POST | `/msg/undo` | `msgId`*, `cliMsgId`*, `threadId`*, `group` | W | `msg undo` |
 | POST | `/msg/edit` | `msgId`*, `cliMsgId`*, `threadId`*, `message`*, `group` | W | `msg edit` |
 | GET | `/msg/recent` | `threadId`*, `group`, `count`, `source` | R | `msg recent -j` |
+| GET | `/msg/since` | `ts`* (Unix ms), `maxPages` (1–200, default 50) | R | `msg since -j` (see below) |
 | POST | `/msg/pin` | `threadId`*, `group` | W | `msg pin` |
 | POST | `/msg/unpin` | `threadId`*, `group` | W | `msg unpin` |
 | GET | `/msg/list-pins` | – | R | `msg list-pins -j` |
@@ -391,6 +392,37 @@ Profile endpoints (paths after `/v1/profiles/{p}`; `*` = required). Lane: **R** 
 | POST | `/me/reuse-avatar` | `id`* | W | `me reuse-avatar` |
 | POST | `/me/status` | `status`* | W | `me status` |
 | GET | `/me/last-online` | `userId`* | R | `me last-online` |
+
+### `GET …/msg/since`
+
+Every message of the account (DMs and groups, its own included) with a time `>= ts`, oldest first, each in the
+shape `zca listen --raw --self` prints and POSTs to `--webhook` (built by the same code). Use it to fill the gaps of
+a webhook consumer that was down: `listen` does not retry webhook posts. Media is not downloaded: `mediaPath(s)` and
+`quoteMediaPath(s)` are absent, URLs are kept, and a `[media attached: …]` line in `content` shows the URL. Dedupe
+on `msgId` on the consumer side.
+
+```json
+{
+  "messages": [ { "threadId": "…", "msgId": "…", "cliMsgId": "…", "content": "…", "chatType": "group", "senderId": "…", "ts": "1765500000123", "metadata": { "isGroup": true } } ],
+  "complete": true,
+  "oldestTs": 1765500000000,
+  "pages": { "user": 3, "group": 2 },
+  "stopReason": { "user": "reached_ts", "group": "reached_ts" }
+}
+```
+
+- The server reads the DM stream, then the group stream, of `old_messages` from newest to oldest. A stream stops with
+  `stopReason`: `reached_ts` (a page had a message older than `ts`), `empty` (no older page), `max_pages`
+  (`maxPages` pages read), `timeout` (12 s without a page) or `closed` (the WebSocket closed).
+- `complete: true` when both streams stopped with `reached_ts` or `empty`: every message from `ts` until the request
+  is in `messages`. `complete: false` means messages may be missing (ask again with a later `ts`, a higher
+  `maxPages`, or later).
+- `oldestTs`: the oldest message time seen, including messages older than `ts` (`null` when no page had a message).
+- `ts` is required and must be an integer; more than `OPENZCA_SINCE_MAX_LOOKBACK_MS` (default 72 h) in the past
+  answers `400`.
+- WebSocket rules of section 8 apply (through `listen.sock` when `listen` runs, otherwise a short lease). One
+  `msg/since` per profile runs at a time: a second one answers `409 conflict`. It runs in the read lane and does not
+  hold up sends. A long crawl can hit `OPENZCA_SERVE_REQUEST_TIMEOUT_MS` (`504`).
 
 ### Examples
 
@@ -470,6 +502,7 @@ curl -s -H "$AUTH" -X POST "$API/profiles/shop3/auth/login" | jq -r .qr
 | `msg image` / `video` / `voice` / `upload` | `POST …/msg/image` … | URL, media-root path or upload |
 | `msg sticker` / `link` / `card` / `react` / `typing` / `forward` / `delete` / `undo` / `edit` | `POST …/msg/…` | |
 | `msg recent` | `GET …/msg/recent` | |
+| `msg since` | `GET …/msg/since` | |
 | `msg pin` / `unpin` | `POST …/msg/pin`, `…/msg/unpin` | |
 | `msg list-pins` / `member-info` | `GET …/msg/list-pins`, `…/msg/member-info` | |
 | `group …` (every command, incl. `group poll …`) | `…/group/…` | see section 9 |
@@ -545,6 +578,7 @@ Everything above is tested with a scripted fake of zca-js. Still to check with a
 - which errors mean "session expired" after a pooled session sits idle for hours (the classifier in
   `src/lib/serve/errors.ts`; extend it with `OPENZCA_SERVE_SESSION_ERROR_CODES`);
 - whether a pooled session stays valid while `zca listen` recycles and logs in again with the same cookie;
-- history reads (`old_messages`) and uploads proxied through a running `listen`;
+- history reads (`old_messages`) and uploads proxied through a running `listen`, including `msg/since` (page size,
+  speed, and whether every self-sent message shows up in `old_messages`);
 - QR login in the server process, including QR expiry and renewal;
 - Zalo's tolerance of the default write interval (300 ms) and of parallel reads.

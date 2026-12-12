@@ -120,6 +120,7 @@ You can also open the saved file manually (for example: `open qr.png` on macOS).
 | `openzca msg undo <msgId> <cliMsgId> <threadId>` | Recall a sent message |
 | `openzca msg upload <arg1> [arg2]` | Upload and send file(s) |
 | `openzca msg recent <threadId>` | List recent messages (`-n`, `--json`, newest-first); defaults to live history, supports `--source live|db|auto`; group mode prefers direct group-history endpoint (websocket fallback) |
+| `openzca msg since <tsMs>` | Every message (DMs and groups, your own included) since a Unix time in ms, as `listen --raw` payloads, oldest first (`--json`, `--max-pages`) |
 | `openzca msg pin <threadId>` | Pin a conversation |
 | `openzca msg unpin <threadId>` | Unpin a conversation |
 | `openzca msg list-pins` | List pinned conversations |
@@ -138,6 +139,38 @@ Reply flows:
 - `--reply-message <json>` accepts either the original `message.data` object from `zca-js` or the current `openzca listen --raw` payload. Use this path when DB is disabled or when a caller already has the inbound payload in memory.
 - Use exactly one of `--reply-id` or `--reply-message`.
 `msg recent` keeps the previous live behavior by default. Use `--source db` to read only from the local SQLite store, or `--source auto` to try DB first and fall back to live history.
+
+`msg since <tsMs>` fills the gaps of a `listen --webhook` consumer that was down (the webhook is not retried). It reads
+the account's shared history streams (`old_messages`, DMs first, then groups) from newest to oldest and returns every
+message with `ts >= tsMs`, each once (by `threadId:msgId:cliMsgId`), oldest first. Each message is the object
+`listen --raw --self` prints for it, built by the same code, except that media is not downloaded: `mediaPath(s)` and
+`quoteMediaPath(s)` are absent, the URLs are kept, and the `[media attached: …]` line of `content` shows the URL
+instead of a local path. Undo entries are skipped. Messages you sent yourself carry your own id as `senderId`.
+
+```bash
+openzca msg since "$(($(date +%s) * 1000 - 3600000))" --json
+```
+
+```json
+{
+  "messages": [ { "threadId": "…", "msgId": "…", "content": "…", "chatType": "user", "senderId": "…", "ts": "…", "metadata": { … } } ],
+  "complete": true,
+  "oldestTs": 1765500000000,
+  "pages": { "user": 3, "group": 2 },
+  "stopReason": { "user": "reached_ts", "group": "reached_ts" }
+}
+```
+
+- Each stream stops when a page reaches a message older than `tsMs` (`reached_ts`), a page is empty (`empty`), after
+  `--max-pages` pages (default 50, at most 200: `max_pages`), after 12 s without a page (`timeout`), or when the
+  WebSocket closes (`closed`). `complete` is `true` only when both streams stopped with `reached_ts` or `empty`;
+  otherwise messages may be missing.
+- `oldestTs` is the oldest message time seen, including messages older than `tsMs`.
+- `tsMs` may be at most `OPENZCA_SINCE_MAX_LOOKBACK_MS` in the past (default 72 hours).
+- When `zca listen` runs for the profile, pages are read through its `listen.sock`; otherwise the command opens the
+  WebSocket for the duration of the read and records a transient owner in `listener-owner.json`. One `msg since` per
+  profile runs at a time in a process (`zca serve` answers a second one with `409`).
+- Without `--json` it prints one line per message and a summary on stderr.
 
 ### Debug Logging
 
@@ -403,6 +436,8 @@ Listener resilience override:
 - `OPENZCA_RECENT_GROUP_MAX_PAGES`: max websocket history pages to scan for `msg recent -g` when direct group-history path fails.
   - Default: `20`.
   - Increase if a group thread is old and not found quickly.
+- `OPENZCA_SINCE_MAX_LOOKBACK_MS`: how far back `msg since` (and `GET …/msg/since`) may start.
+  - Default: `259200000` (72 hours). An older `tsMs` is refused.
 - `OPENZCA_TEXT_MESSAGE_MAX_LENGTH`: max rendered characters allowed per outbound text chunk before `msg send` splits it.
   - Default: `2000`.
 - `OPENZCA_TEXT_REQUEST_PARAMS_MAX_ESTIMATE`: max estimated serialized request size allowed per outbound text chunk before `msg send` splits it.
@@ -414,8 +449,8 @@ Listener resilience override:
   - Default: enabled.
   - Set to `0` to disable IPC.
   - The socket (`profiles/<profile>/listen.sock`, mode `0600`) speaks protocol 2: `hello` (capabilities), `upload`
-    (with an optional caption), `upload_attachment` and `old_messages` sessions (history pages for `msg recent` and
-    `db sync`). Older listeners only answer `upload`.
+    (with an optional caption), `upload_attachment` and `old_messages` sessions (history pages for `msg recent`,
+    `msg since` and `db sync`). Older listeners only answer `upload`.
 - `OPENZCA_LISTEN_OWNER_WAIT_MS`: how long `listen` waits when `zca serve` holds the profile's WebSocket for a short
   operation (a transient owner lock), instead of failing at once.
   - Default: `60000`. A permanent owner (another `listen`) still fails immediately.

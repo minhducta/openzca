@@ -281,6 +281,10 @@ export const ROUTES: RouteDef[] = [
     { threadId: "id!", group: "bool", count: "int", source: "text" },
     (ctx, i) => msg.msgRecent(ctx, i as any),
   ),
+  // ts is a Unix time in ms (13 digits): checked by the op, not by the "int" field type
+  R("GET", "/msg/since", "read", { ts: "text!", maxPages: "int" }, (ctx, i) => msg.msgSince(ctx, i as any), {
+    validate: (i) => void msg.validateMsgSinceInput(i as any),
+  }),
   R("POST", "/msg/pin", "write", { threadId: "id!", group: "bool" }, (ctx, i) =>
     msg.msgPin(ctx, { ...(i as any), pinned: true }),
   ),

@@ -188,6 +188,7 @@ import {
   msgReact,
   msgRecent,
   msgSend,
+  msgSince,
   msgSticker,
   msgTyping,
   msgUndo,
@@ -199,6 +200,7 @@ import {
 import { stickerDetail, stickerSearch } from "./lib/ops/sticker.js";
 import { resolveServeConfig, type ServeCliOptions } from "./lib/serve/config.js";
 import { createServeApp } from "./lib/serve/server.js";
+import { WsCoordinator } from "./lib/serve/ws.js";
 
 installDefaultSignalHandlers();
 
@@ -1361,6 +1363,41 @@ msg
         output(result.messages, false);
       },
     ),
+  );
+
+msg
+  .command("since <tsMs>")
+  .option("--max-pages <n>", "Pages to read per stream (DMs, groups), 1-200", "50")
+  .option("-j, --json", "JSON output")
+  .description(
+    "List every message (DMs and groups, own messages included) since a Unix time in ms, as listen --raw payloads, oldest first",
+  )
+  .action(
+    wrapAction(async (tsMs: string, opts: { maxPages?: string; json?: boolean }, command: Command) => {
+      const ctx = await cliContext(command);
+      // Same WebSocket rules as `zca serve`: a running listen's listen.sock, else a short lease.
+      const ws = new WsCoordinator().access(ctx.profile, command);
+      let result;
+      try {
+        result = await msgSince({ ...ctx, ws }, { ts: tsMs, maxPages: opts.maxPages });
+      } finally {
+        await ws.dispose();
+      }
+      if (opts.json) {
+        output(result, true);
+        return;
+      }
+      for (const message of result.messages) {
+        console.log(
+          `[${String(message.chatType)}] ${message.senderName || String(message.senderId)} -> ${message.threadId}: ${message.content}`,
+        );
+      }
+      console.error(
+        `${result.messages.length} message(s); complete=${result.complete}; ` +
+          `user: ${result.pages.user} page(s), ${result.stopReason.user}; ` +
+          `group: ${result.pages.group} page(s), ${result.stopReason.group}`,
+      );
+    }),
   );
 
 msg

@@ -16,8 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `listen`: `listen.sock` speaks protocol 2 (`hello`, `upload` with a caption, `upload_attachment`, `old_messages`) so `serve` can upload and read history through a running listener; the socket is now mode 0600. Protocol-1 requests (`upload`) are unchanged.
 - `listen`: when `serve` holds the profile's WebSocket for a short request (transient owner record), `listen` waits up to `OPENZCA_LISTEN_OWNER_WAIT_MS` (default 60 s) instead of failing.
 
+- `msg since <tsMs> [--json] [--max-pages n]` and `GET /v1/profiles/{p}/msg/since?ts=…&maxPages=…`: every message (DMs and groups, own messages included) since a Unix time in ms, as `listen --raw` payloads (without downloaded media), oldest first, with `complete`, `oldestTs`, `pages` and per-stream `stopReason`. For consumers that missed `listen --webhook` posts. Limited by `OPENZCA_SINCE_MAX_LOOKBACK_MS` (default 72 h).
+
 ### Changed
 
+- `listen`: the message payload is built by `src/lib/listen-payload.ts` (shared with `msg since`); the output is unchanged and locked by `tests/listen-output.test.ts`.
 - Command logic moved from `src/cli.ts` to `src/lib/ops/*` (shared by the CLI and `serve`); CLI output, flags and exit codes are unchanged and locked by `tests/cli-lock.test.ts`.
 
 ### Fixed
