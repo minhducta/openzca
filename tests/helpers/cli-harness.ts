@@ -16,6 +16,7 @@ export type FakeFixture = {
   responses?: Record<string, unknown>;
   sequences?: string[];
   oldMessages?: { user?: unknown[]; group?: unknown[] };
+  liveMessages?: Array<{ type: 0 | 1; data: Record<string, unknown> }>;
   loginError?: string;
   qrImage?: string;
   qrScanDelayMs?: number;

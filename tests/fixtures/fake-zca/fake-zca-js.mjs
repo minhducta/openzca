@@ -2,13 +2,15 @@
 //
 // OPENZCA_FAKE_API   path of a JSON fixture:
 //   { "ownId": "…", "responses": { "<method>": value | [value, …] | {"__throw": {"message","code"}} },
-//     "oldMessages": { "user": [ … ], "group": [ … ] }, "loginError": "…", "qrImage": "<base64>" }
+//     "oldMessages": { "user": [ … ], "group": [ … ] }, "loginError": "…", "qrImage": "<base64>",
+//     "liveMessages": [ {"type": 0|1, "data": { …raw message… }} ] }
+//   liveMessages are emitted as "message" events (built like zca-js does) after the listener connects.
 //   An array answers successive calls (the last item repeats). Missing methods answer {"ok":true}.
 //   "delays": { "<method>": ms } makes a method answer after a pause.
 // OPENZCA_FAKE_LOG   file that receives one JSON line per call: {"method","args"}.
 import fs from "node:fs";
 import { EventEmitter } from "node:events";
-import { ThreadType, LoginQRCallbackEventType, ZaloApiError } from "zca-js";
+import { ThreadType, LoginQRCallbackEventType, ZaloApiError, UserMessage, GroupMessage } from "zca-js";
 
 export * from "zca-js";
 
@@ -61,7 +63,15 @@ class FakeListener extends EventEmitter {
     record("listener.start", [options ?? null]);
     if (this.started) throw new Error("Listener already started");
     this.started = true;
-    setImmediate(() => this.emit("connected"));
+    setImmediate(() => {
+      this.emit("connected");
+      const ownId = this.fixture.ownId ?? "100000000000000001";
+      for (const live of this.fixture.liveMessages ?? []) {
+        const data = structuredClone(live.data);
+        const message = live.type === ThreadType.Group ? new GroupMessage(ownId, data) : new UserMessage(ownId, data);
+        this.emit("message", message);
+      }
+    });
   }
 
   stop() {
@@ -77,7 +87,10 @@ class FakeListener extends EventEmitter {
     const pages = this.fixture.oldMessages?.[key] ?? [];
     // First request returns the fixture page; later pages are empty.
     const messages = lastId ? [] : pages;
-    setImmediate(() => this.emit("old_messages", structuredClone(messages), threadType));
+    const delay = Number(this.fixture.delays?.["listener.requestOldMessages"] ?? 0);
+    const emit = () => this.emit("old_messages", structuredClone(messages), threadType);
+    if (delay > 0) setTimeout(emit, delay);
+    else setImmediate(emit);
   }
 }
 

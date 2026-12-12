@@ -1,0 +1,201 @@
+[
+  {
+    "threadId": "200",
+    "targetId": "200",
+    "conversationId": "200",
+    "msgId": "8001",
+    "cliMsgId": "8101",
+    "content": "hello dm",
+    "type": 0,
+    "timestamp": 1767225600,
+    "msgType": "webchat",
+    "metadata": {
+      "isGroup": false,
+      "chatType": "user",
+      "threadId": "200",
+      "targetId": "200",
+      "senderDisplayName": "Friend A",
+      "senderId": "200",
+      "fromId": "200",
+      "toId": "100000000000000001",
+      "msgType": "webchat",
+      "timestamp": 1767225600
+    },
+    "chatType": "user",
+    "senderId": "200",
+    "senderName": "Friend A",
+    "senderDisplayName": "Friend A",
+    "toId": "100000000000000001",
+    "ts": "1767225600000"
+  },
+  {
+    "threadId": "200",
+    "targetId": "200",
+    "conversationId": "200",
+    "msgId": "8002",
+    "cliMsgId": "8102",
+    "content": "my own reply",
+    "type": 0,
+    "timestamp": 1767225601,
+    "msgType": "webchat",
+    "metadata": {
+      "isGroup": false,
+      "chatType": "user",
+      "threadId": "200",
+      "targetId": "200",
+      "senderDisplayName": "Fake Me",
+      "senderId": "100000000000000001",
+      "fromId": "100000000000000001",
+      "toId": "200",
+      "msgType": "webchat",
+      "timestamp": 1767225601
+    },
+    "chatType": "user",
+    "senderId": "100000000000000001",
+    "senderName": "Fake Me",
+    "senderDisplayName": "Fake Me",
+    "toId": "200",
+    "ts": "1767225601000"
+  },
+  {
+    "threadId": "300",
+    "targetId": "300",
+    "conversationId": "300",
+    "msgId": "8003",
+    "cliMsgId": "8103",
+    "content": "@Fake Me look\n[reply context: Friend A: hello dm]",
+    "type": 1,
+    "timestamp": 1767225602,
+    "msgType": "webchat",
+    "quote": {
+      "ownerId": "200",
+      "senderName": "Friend A",
+      "msg": "hello dm",
+      "attach": "",
+      "ts": 1767225600000,
+      "cliMsgId": "8101",
+      "globalMsgId": "8001",
+      "cliMsgType": 1
+    },
+    "mentions": [
+      {
+        "uid": "100000000000000001",
+        "pos": 0,
+        "len": 8,
+        "type": 0,
+        "text": "@Fake Me"
+      }
+    ],
+    "mentionIds": [
+      "100000000000000001"
+    ],
+    "metadata": {
+      "isGroup": true,
+      "chatType": "group",
+      "threadId": "300",
+      "targetId": "300",
+      "senderName": "B in group",
+      "senderDisplayName": "B in group",
+      "senderId": "201",
+      "fromId": "201",
+      "toId": "300",
+      "msgType": "webchat",
+      "quote": {
+        "ownerId": "200",
+        "senderName": "Friend A",
+        "msg": "hello dm",
+        "attach": "",
+        "ts": 1767225600000,
+        "cliMsgId": "8101",
+        "globalMsgId": "8001",
+        "cliMsgType": 1
+      },
+      "timestamp": 1767225602,
+      "mentions": [
+        {
+          "uid": "100000000000000001",
+          "pos": 0,
+          "len": 8,
+          "type": 0,
+          "text": "@Fake Me"
+        }
+      ],
+      "mentionIds": [
+        "100000000000000001"
+      ],
+      "mentionCount": 1
+    },
+    "chatType": "group",
+    "senderId": "201",
+    "senderName": "B in group",
+    "senderDisplayName": "B in group",
+    "toId": "300",
+    "ts": "1767225602000"
+  },
+  {
+    "threadId": "300",
+    "targetId": "300",
+    "conversationId": "300",
+    "msgId": "8004",
+    "cliMsgId": "8104",
+    "content": "[media attached: http://127.0.0.1:9/page]\nA link",
+    "type": 1,
+    "timestamp": 1767225603,
+    "msgType": "chat.recommended",
+    "mediaUrl": "http://127.0.0.1:9/page",
+    "mediaUrls": [
+      "http://127.0.0.1:9/page"
+    ],
+    "mediaKind": "file",
+    "metadata": {
+      "isGroup": true,
+      "chatType": "group",
+      "threadId": "300",
+      "targetId": "300",
+      "senderName": "Fake Me",
+      "senderDisplayName": "Fake Me",
+      "senderId": "100000000000000001",
+      "fromId": "100000000000000001",
+      "toId": "300",
+      "msgType": "chat.recommended",
+      "timestamp": 1767225603,
+      "mediaUrl": "http://127.0.0.1:9/page",
+      "mediaUrls": [
+        "http://127.0.0.1:9/page"
+      ],
+      "mediaKind": "file"
+    },
+    "chatType": "group",
+    "senderId": "100000000000000001",
+    "senderName": "Fake Me",
+    "senderDisplayName": "Fake Me",
+    "toId": "300",
+    "ts": "1767225603000"
+  },
+  {
+    "threadId": "200",
+    "targetId": "200",
+    "conversationId": "200",
+    "msgId": "8005",
+    "cliMsgId": "8105",
+    "content": "<non-text:webchat>",
+    "type": 0,
+    "timestamp": 1767225604,
+    "msgType": "webchat",
+    "metadata": {
+      "isGroup": false,
+      "chatType": "user",
+      "threadId": "200",
+      "targetId": "200",
+      "senderId": "200",
+      "fromId": "200",
+      "toId": "100000000000000001",
+      "msgType": "webchat",
+      "timestamp": 1767225604
+    },
+    "chatType": "user",
+    "senderId": "200",
+    "toId": "100000000000000001",
+    "ts": "1767225604000"
+  }
+]

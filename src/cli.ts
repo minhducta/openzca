@@ -26,9 +26,6 @@ import { analyzeTextSendPayload } from "./lib/text-send.js";
 import { parseTextStyles } from "./lib/text-styles.js";
 import {
   createStickerUrlResolver,
-  isStickerMessageType,
-  parseStickerContent,
-  stickerMediaUrl,
 } from "./lib/sticker.js";
 import { reactionIconNames, reactionLine } from "./lib/reaction.js";
 import {
@@ -49,7 +46,6 @@ import {
   registerShutdownCallback,
   retrySendMethod,
   sleep,
-  toEpochMs,
   toEpochSeconds,
   toErrorText,
 } from "./lib/runtime.js";
@@ -70,22 +66,14 @@ import {
 } from "./lib/db-sync.js";
 import {
   asObject,
-  buildMediaAttachedText,
-  buildReplyContextText,
-  buildReplyMediaAttachedText,
   cacheRemoteMediaEntries,
-  detectInboundMediaKind,
-  extractInboundMentions,
   getStringCandidate,
-  normalizeQuoteContext,
-  normalizeStructuredContent,
   parseMaxInboundMediaBytes,
   parseMaxInboundMediaFiles,
   parseToggleDefaultTrue,
   resolveInboundMediaDir,
-  resolvePreferredMediaUrls,
-  summarizeStructuredContent,
 } from "./lib/listen-inbound.js";
+import { analyzeInboundMessage, buildListenMessagePayload } from "./lib/listen-payload.js";
 
 import type { OpContext, UploadRouteKind, WsAccess } from "./lib/ops/context.js";
 import {
@@ -2251,47 +2239,26 @@ program
 
           const resolveStickerUrl = createStickerUrlResolver((id) => api.getStickersDetail(id));
           api.listener.on("message", async (message) => {
-          const messageData = message.data as Record<string, unknown>;
-          const rawContent = messageData.content;
-          const msgType = getStringCandidate(messageData, ["msgType"]);
-          let quote = normalizeQuoteContext(messageData.quote);
-          const parsedContent = normalizeStructuredContent(rawContent);
-          const hasParsedStructuredContent = parsedContent !== rawContent;
-          const rawText = typeof rawContent === "string" ? rawContent : "";
-
-          const mediaKind = detectInboundMediaKind(msgType, parsedContent);
           const maxMediaFiles = parseMaxInboundMediaFiles();
-          let remoteMediaUrls =
-            mediaKind && maxMediaFiles > 0
-              ? resolvePreferredMediaUrls(mediaKind, parsedContent).slice(0, maxMediaFiles)
-              : [];
-          // Stickers carry only { id, catId, type }: look the image up so it is cached like a photo.
-          // An animated sticker caches its sprite and carries frames/frameMs (see lib/sticker.ts).
-          const sticker = isStickerMessageType(msgType) ? parseStickerContent(parsedContent) : null;
-          if (sticker) {
-            Object.assign(sticker, await resolveStickerUrl(sticker.id));
-            const stickerUrl = stickerMediaUrl(sticker);
-            if (stickerUrl && remoteMediaUrls.length === 0 && maxMediaFiles > 0) {
-              remoteMediaUrls = [stickerUrl];
-            }
-          }
-          const quoteRemoteMediaUrls =
-            quote && downloadQuoteMedia && maxMediaFiles > 0
-              ? (quote.mediaUrls ?? []).slice(0, maxMediaFiles)
-              : [];
+          const analysis = await analyzeInboundMessage(message, {
+            maxMediaFiles,
+            downloadQuoteMedia,
+            resolveStickerUrl,
+          });
+          const { mediaKind, remoteMediaUrls, quoteRemoteMediaUrls } = analysis;
           writeDebugLine(
             "listen.media.detected",
             {
               profile,
               threadId: message.threadId,
-              msgType: msgType || undefined,
+              msgType: analysis.msgType || undefined,
               mediaKind,
-              hasParsedStructuredContent,
+              hasParsedStructuredContent: analysis.hasParsedStructuredContent,
               remoteMediaUrls,
-              hasQuote: Boolean(quote),
-              quoteOwnerId: quote?.ownerId,
-              quoteGlobalMsgId: quote?.globalMsgId,
-              quoteCliMsgId: quote?.cliMsgId,
+              hasQuote: Boolean(analysis.quote),
+              quoteOwnerId: analysis.quote?.ownerId,
+              quoteGlobalMsgId: analysis.quote?.globalMsgId,
+              quoteCliMsgId: analysis.quote?.cliMsgId,
               quoteRemoteMediaUrls,
             },
             command,
@@ -2320,210 +2287,29 @@ program
             }),
           ]);
 
-          const localEntries = mediaEntries.filter((entry) => Boolean(entry.mediaPath));
-          const mediaPaths = localEntries.map((entry) => entry.mediaPath as string);
-          const mediaUrls =
-            localEntries.length > 0
-              ? localEntries
-                  .map((entry) => entry.mediaUrl)
-                  .filter((value): value is string => Boolean(value))
-              : mediaEntries
-                  .map((entry) => entry.mediaUrl)
-                  .filter((value): value is string => Boolean(value));
-          const mediaTypes =
-            localEntries.length > 0
-              ? localEntries
-                  .map((entry) => entry.mediaType)
-                  .filter((value): value is string => Boolean(value))
-              : mediaEntries
-                  .map((entry) => entry.mediaType)
-                  .filter((value): value is string => Boolean(value));
-
-          const mediaPath = mediaPaths[0];
-          const mediaUrl = mediaUrls[0];
-          const mediaType = mediaTypes[0];
-
-          const quoteLocalEntries = quoteMediaEntries.filter((entry) => Boolean(entry.mediaPath));
-          const quoteMediaPaths = quoteLocalEntries.map((entry) => entry.mediaPath as string);
-          const quoteMediaUrls =
-            quoteLocalEntries.length > 0
-              ? quoteLocalEntries
-                  .map((entry) => entry.mediaUrl)
-                  .filter((value): value is string => Boolean(value))
-              : quoteMediaEntries
-                  .map((entry) => entry.mediaUrl)
-                  .filter((value): value is string => Boolean(value));
-          const quoteMediaTypes =
-            quoteLocalEntries.length > 0
-              ? quoteLocalEntries
-                  .map((entry) => entry.mediaType)
-                  .filter((value): value is string => Boolean(value))
-              : quoteMediaEntries
-                  .map((entry) => entry.mediaType)
-                  .filter((value): value is string => Boolean(value));
-          const quoteMediaPath = quoteMediaPaths[0];
-          const quoteMediaUrl = quoteMediaUrls[0];
-          const quoteMediaType = quoteMediaTypes[0];
-
-          if (quote) {
-            quote = {
-              ...quote,
-              mediaPath: quoteMediaPath,
-              mediaPaths: quoteMediaPaths.length > 0 ? quoteMediaPaths : undefined,
-              mediaUrl: quoteMediaUrl,
-              mediaUrls: quoteMediaUrls.length > 0 ? quoteMediaUrls : quote.mediaUrls,
-              mediaType: quoteMediaType,
-              mediaTypes: quoteMediaTypes.length > 0 ? quoteMediaTypes : undefined,
-            };
-          }
-          const replyContextText =
-            includeReplyContext && quote ? buildReplyContextText(quote) : "";
-          const replyMediaText =
-            includeReplyContext && quoteMediaEntries.length > 0
-              ? buildReplyMediaAttachedText({ mediaEntries: quoteMediaEntries })
-              : "";
-
-          const caption = sticker
-            ? ""
-            : rawText.trim().length > 0 && !hasParsedStructuredContent
-              ? rawText.trim()
-              : summarizeStructuredContent(msgType, parsedContent);
-          let processedText = mediaEntries.length
-            ? buildMediaAttachedText({
-                mediaEntries,
-                fallbackKind: mediaKind,
-                caption,
-              })
-            : rawText.trim().length > 0 && !hasParsedStructuredContent
-              ? rawText
-              : summarizeStructuredContent(msgType, parsedContent);
-
-          if (!processedText.trim() && !replyContextText && !replyMediaText) return;
-
-          if (opts.prefix && processedText.trim().length > 0) {
-            if (!processedText.startsWith(opts.prefix)) return;
-            processedText = processedText.slice(opts.prefix.length).trimStart();
-          }
-
-          if (replyMediaText) {
-            processedText = processedText.trim()
-              ? `${processedText}\n${replyMediaText}`
-              : replyMediaText;
-          }
-          if (replyContextText) {
-            processedText = processedText.trim()
-              ? `${processedText}\n${replyContextText}`
-              : replyContextText;
-          }
-
-          const chatType = message.type === ThreadType.Group ? "group" : "user";
-          const senderId = getStringCandidate(messageData, ["uidFrom"]) || message.data.uidFrom;
-          const senderDisplayNameRaw = getStringCandidate(messageData, [
-            "dName",
-            "fromD",
-            "senderName",
-            "displayName",
-          ]);
-          const senderDisplayName = senderDisplayNameRaw || undefined;
-          // Keep DM metadata senderName empty so downstream prefers stable numeric ids.
-          const senderNameForMetadata = message.type === ThreadType.Group ? senderDisplayName : undefined;
-          const toId = getStringCandidate(messageData, ["idTo"]) || undefined;
-          const threadName =
-            typeof messageData.threadName === "string"
-              ? messageData.threadName
-              : typeof messageData.tName === "string"
-                ? messageData.tName
-                : undefined;
-          // A sticker's { id, type } is not a mention.
-          const mentions = sticker
-            ? []
-            : extractInboundMentions({
-                messageData,
-                parsedContent,
-                rawText,
-              });
-          const mentionIds = mentions.map((item) => item.uid);
-          const poll = extractInboundPollInfo(messageData, parsedContent);
-          const timestamp = toEpochSeconds(message.data.ts);
-          const timestampMs = toEpochMs(message.data.ts);
-
-          const payload = {
-            threadId: message.threadId,
-            targetId: message.threadId,
-            conversationId: message.threadId,
-            msgId: message.data.msgId,
-            cliMsgId: message.data.cliMsgId,
-            content: processedText,
-            type: message.type,
-            timestamp,
-            msgType: msgType || undefined,
-            quote: quote ?? undefined,
-            quoteMediaPath,
-            quoteMediaPaths: quoteMediaPaths.length > 0 ? quoteMediaPaths : undefined,
-            quoteMediaUrl,
-            quoteMediaUrls: quoteMediaUrls.length > 0 ? quoteMediaUrls : undefined,
-            quoteMediaType,
-            quoteMediaTypes: quoteMediaTypes.length > 0 ? quoteMediaTypes : undefined,
-            mediaPath,
-            mediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
-            mediaUrl,
-            mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-            mediaType,
-            mediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
-            mediaKind: mediaKind ?? undefined,
-            sticker: sticker ?? undefined,
-            mentions: mentions.length > 0 ? mentions : undefined,
-            mentionIds: mentionIds.length > 0 ? mentionIds : undefined,
-            poll: poll ?? undefined,
-            pollId: poll?.pollId,
-            pollTitle: poll?.title,
-            pollOptionIds: poll?.optionIds,
-            rawMessage: poll ? message.data : undefined,
-            metadata: {
-              isGroup: message.type === ThreadType.Group,
-              chatType,
-              threadId: message.threadId,
-              targetId: message.threadId,
-              threadName,
-              senderName: senderNameForMetadata,
-              senderDisplayName,
-              senderId,
-              fromId: senderId,
-              toId,
-              msgType: msgType || undefined,
-              quote: quote ?? undefined,
-              quoteMediaPath,
-              quoteMediaPaths: quoteMediaPaths.length > 0 ? quoteMediaPaths : undefined,
-              quoteMediaUrl,
-              quoteMediaUrls: quoteMediaUrls.length > 0 ? quoteMediaUrls : undefined,
-              quoteMediaType,
-              quoteMediaTypes: quoteMediaTypes.length > 0 ? quoteMediaTypes : undefined,
-              timestamp,
-              mediaPath,
-              mediaPaths: mediaPaths.length > 0 ? mediaPaths : undefined,
-              mediaUrl,
-              mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined,
-              mediaType,
-              mediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
-              mediaKind: mediaKind ?? undefined,
-              sticker: sticker ?? undefined,
-              mentions: mentions.length > 0 ? mentions : undefined,
-              mentionIds: mentionIds.length > 0 ? mentionIds : undefined,
-              mentionCount: mentions.length > 0 ? mentions.length : undefined,
-              poll: poll ?? undefined,
-              pollId: poll?.pollId,
-              pollTitle: poll?.title,
-              pollOptionIds: poll?.optionIds,
-              rawMessage: poll ? message.data : undefined,
-            },
-            // Backward-compatible convenience fields.
+          const built = buildListenMessagePayload(message, analysis, {
+            mediaEntries,
+            quoteMediaEntries,
+            includeReplyContext,
+            prefix: opts.prefix,
+          });
+          if (!built) return;
+          const {
+            payload,
+            processedText,
+            rawText,
+            rawContent,
+            messageData,
+            msgType,
             chatType,
             senderId,
-            senderName: senderDisplayName,
             senderDisplayName,
             toId,
-            ts: message.data.ts,
-          };
+            threadName,
+            quote,
+            mentions,
+            timestampMs,
+          } = built;
 
           if (dbWriteEnabled) {
             const mediaForDb: DbMedia[] = mediaEntries.map((entry) => ({
