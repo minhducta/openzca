@@ -1,10 +1,14 @@
 # One image, two containers: the harness (default command) and the gate.
+# The stage label finds the untagged images a build leaves behind:
+#   docker image rm $(docker images -q -f dangling=true -f label=trial-history-sync=stage)
 FROM node:22.23.5-bookworm AS zca-js
+LABEL trial-history-sync=stage
 WORKDIR /build
 COPY scripts/build-zca-js.sh .
 RUN bash build-zca-js.sh /build/zca-js
 
 FROM node:22.23.5-bookworm-slim AS deps
+LABEL trial-history-sync=stage
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund

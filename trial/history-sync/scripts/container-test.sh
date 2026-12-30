@@ -29,6 +29,7 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1: expected '$3', got '$2'"; }
 cleanup() {
   "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
   [ -n "${KEEP_IMAGE:-}" ] || docker image rm "$TRIAL_IMAGE" >/dev/null 2>&1 || true
+  docker images -q -f dangling=true -f label=trial-history-sync=stage | sort -u | xargs -r docker image rm >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
