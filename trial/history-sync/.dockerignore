@@ -1,0 +1,6 @@
+*
+!package.json
+!package-lock.json
+!scripts/build-zca-js.sh
+!src
+!public

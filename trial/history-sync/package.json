@@ -1,0 +1,30 @@
+{
+  "name": "zalo-history-sync-trial",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Throwaway trial harness: which QR login makes the phone offer message sync. Never merged to main.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "setup": "npm ci --ignore-scripts && bash scripts/build-zca-js.sh vendor/zca-js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --disallow-code-generation-from-strings --test \"tests/*.test.ts\"",
+    "test:pin": "cd vendor/zca-js && node --test \"test/unit/*.spec.js\"",
+    "test:container": "bash scripts/container-test.sh"
+  },
+  "dependencies": {
+    "https-proxy-agent": "9.1.2",
+    "qrcode-generator": "2.0.4",
+    "undici": "7.30.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/ws": "8.18.2",
+    "jsqr": "1.4.0",
+    "typescript": "5.9.3",
+    "ws": "8.23.4",
+    "zca-js-2.2.0": "npm:zca-js@2.2.0"
+  }
+}
