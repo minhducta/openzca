@@ -5,7 +5,7 @@
 import { buildDecoder } from "./fake-decoder.ts";
 
 export type Seen = { method: string; url: string; headers: Record<string, string>; body: string };
-type Reply = { status?: number; headers?: [string, string][]; body?: string | Uint8Array };
+export type Reply = { status?: number; headers?: [string, string][]; body?: string | Uint8Array };
 type PhoneAnswer = Record<string, unknown>;
 
 /** A real 1x1 PNG. */
@@ -18,6 +18,8 @@ export type StubOptions = {
   logout?: "ok" | "no_token" | "no_page" | "setsid_fails";
   decoder?: "ok" | "needs_codegen" | "missing";
   loginPage?: "ok" | "changed";
+  /** Answers for what comes after the login (stub-account.ts). */
+  account?: (seen: Seen, session: string | undefined) => Reply | undefined;
 };
 
 export function createStubZalo(options: StubOptions = {}) {
@@ -102,7 +104,7 @@ export function createStubZalo(options: StubOptions = {}) {
       case "GET chat.zalo.me/libs/libzproto_wasm_bg.0a1b2c.wasm":
         return { headers: [["content-type", "application/wasm"]], body: buildDecoder(decoder === "needs_codegen") };
       default:
-        return { status: 404, body: "" };
+        return options.account?.(seen, sessionOf(seen)) ?? { status: 404, body: "" };
     }
   }
 

@@ -1,10 +1,10 @@
-import { QUESTIONS, render } from "/view.js";
+import { QUESTIONS, render } from "./view.js";
 
 const POLL_MS = 1500;
 const root = document.getElementById("app");
 const small = matchMedia("(max-width: 760px), (hover: none) and (pointer: coarse)");
 
-const ui = { answers: {}, phone: null, version: "", name: "", error: null, busy: false, smallScreen: small.matches };
+const ui = { answers: {}, picks: {}, phone: null, version: "", name: "", error: null, busy: false, smallScreen: small.matches };
 let state = null;
 let shown = "";
 let draftFor = null;
@@ -59,6 +59,7 @@ root.addEventListener("input", (event) => {
       ui.answers = { ...ui.answers, [name]: value };
       saveDraft();
     }
+    else ui.picks = { ...ui.picks, [name]: value };
     draw();
   } else if (name === "version" || name === "name") ui[name] = value;
 });
@@ -68,6 +69,7 @@ function accept(next) {
   // Each step starts with empty answers.
   if (step && step !== draftFor) {
     ui.answers = {};
+    ui.picks = {};
     draftFor = step;
     saveDraft();
   }
@@ -110,6 +112,8 @@ const BODIES = {
   setup: () => ({ type: "setup", phone: ui.phone, version: ui.version, name: ui.name }),
   answer: () => ({ type: "answer", answers: ui.answers }),
   goto: (props) => ({ type: "goto", step: props.step }),
+  checks: () => ({ type: "checks", answers: state.trial.shown.map((_, i) => ui.picks[`check-${i}`]) }),
+  finish: () => ({ type: "finish", gone: ui.picks.gone }),
   report: (props) => ({ type: "report", reason: props.reason }),
 };
 
@@ -130,6 +134,7 @@ async function run(props) {
       ui.answers = {};
       saveDraft();
     }
+    if (props.action === "check") ui.picks = {};
     if (props.action === "answer") draftFor = null;
     if (props.action === "setup") ui.name = "";
     accept(next);

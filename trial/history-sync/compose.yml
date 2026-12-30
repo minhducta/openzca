@@ -39,6 +39,10 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?origin of the page}
       HUB_CHANNEL_NAMES: ${HUB_CHANNEL_NAMES:?JSON array of names}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      TRIAL_PART: ${TRIAL_PART:-A}
+      # Part B only; the harness does not start part B without them.
+      PART_B_LOGIN: ${PART_B_LOGIN:-}
+      HUB_UID_HASHES: ${HUB_UID_HASHES:-}
 
   gate:
     <<: *limits

@@ -101,4 +101,16 @@ docker logs "$harness" >"$work/harness.log" 2>&1; docker logs "$gate" >"$work/ga
 grep -Eq 'MARKER|zpsid|session-|-code|-token' "$work"/*.log && fail "something private in the logs" || ok "logs hold no name, cookie or token"
 expect "harness: every line is JSON" "$(grep -vc '^{.*}$' "$work/harness.log" || true)" "0"
 expect "scans printed" "$(grep -c '"event":"scan"' "$work/harness.log")" "3"
+# ---- part B: starts only when complete, and the load it was sized for ----
+run_b() { docker run --rm --network none --label "project=$TRIAL_LABEL" -e TRIAL_PART=B -e EGRESS_PROXY=http://gate:3128 \
+  -e PUBLIC_ORIGIN="$PUBLIC_ORIGIN" -e HUB_CHANNEL_NAMES='[]' --tmpfs /run/trial:mode=0700,uid=1000 "$@" 2>&1 || true; }
+hashes="$(echo 1000000000000000001 | docker run --rm -i --network none --label "project=$TRIAL_LABEL" "$TRIAL_IMAGE" node src/cli/hash-uids.ts)"
+echo "$hashes" | grep -Eq '^\{"salt":"[0-9a-f]{32}","hashes":\["[0-9a-f]{64}"\]\}$' && ok "ids to salted hashes" || fail "hash-uids: $hashes"
+run_b "$TRIAL_IMAGE" | grep -q "HUB_UID_HASHES is missing" && ok "part B: no start without the hub's ids" || fail "part B started without HUB_UID_HASHES"
+run_b -e HUB_UID_HASHES="$hashes" -e PART_B_LOGIN=K9 "$TRIAL_IMAGE" | grep -q "PART_B_LOGIN must be one of" && ok "part B: no start with an unknown kind" || fail "PART_B_LOGIN"
+started="$(run_b -e HUB_UID_HASHES="$hashes" -e PART_B_LOGIN=K3 "$TRIAL_IMAGE" timeout -s TERM 3 node src/main.ts)"
+echo "$started" | grep -q '"event":"started","part":"B"' && ok "part B: starts, and ends on SIGTERM" || fail "part B: $started"
+load="$(docker run --rm --network none --label "project=$TRIAL_LABEL" --memory 2g --cpu-period 100000 --cpu-quota 100000 \
+  -v "$TEST_DIR:/app/tests:ro" "$TRIAL_IMAGE" node tests/load/memory.ts)" || fail "50 000 messages: $load"
+ok "50 000 messages with 2 GiB and one CPU: $load"
 echo "$passed checks passed"

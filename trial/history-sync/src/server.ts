@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { isIP } from "node:net";
 import type { Pairing } from "./pairing.ts";
 import { createRateLimit } from "./rate-limit.ts";
-import { ActionRefused, type Trial } from "./trial.ts";
+import { ActionRefused } from "./setup.ts";
 
 const COOKIE = "__Host-trial";
 /** The page is open for at most seven days. */
@@ -31,11 +31,14 @@ const ASSETS: Record<string, { type: string; body: Buffer }> = {
   "/": asset("index.html", "text/html; charset=utf-8"),
   "/app.js": asset("app.js", "text/javascript; charset=utf-8"),
   "/view.js": asset("view.js", "text/javascript; charset=utf-8"),
+  "/ui.js": asset("ui.js", "text/javascript; charset=utf-8"),
+  "/view-b.js": asset("view-b.js", "text/javascript; charset=utf-8"),
   "/style.css": asset("style.css", "text/css; charset=utf-8"),
 };
 
 export type ServerOptions = {
-  trial: Trial;
+  /** Part A (trial.ts) or part B (trial-b.ts). */
+  trial: { act(input: Record<string, unknown>): void; view(): object };
   pairing: Pairing;
   /** `https://…` of the page. State-changing calls from any other origin are refused. */
   publicOrigin: string;

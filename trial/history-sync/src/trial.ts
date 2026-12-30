@@ -3,13 +3,13 @@
  */
 import { QR_KINDS } from "./kinds.ts";
 import type { ScanEvent, ScanOptions, ScanRecord } from "./login.ts";
-import { checkName, isHubName, normalizeName, type NameVerdict } from "./names.ts";
+import { checkName, type NameVerdict } from "./names.ts";
 import type { Recorder } from "./results.ts";
+import { ActionRefused, includes, readSetup } from "./setup.ts";
 import {
   ANSWER_CHOICES,
   FINAL_REASONS,
   KIND_IDS,
-  PHONES,
   STEPS,
   canAnswer,
   isDone,
@@ -26,25 +26,6 @@ import {
 export const MAX_SCANS_PER_KIND = 6;
 export const IDLE_MS = 30 * 60_000;
 
-export const ACTION_ERRORS = [
-  "bad_request",
-  "bad_name",
-  "hub_account",
-  "bad_version",
-  "not_now",
-  "still_closing",
-  "too_many_scans",
-  "answers_missing",
-] as const;
-export type ActionError = (typeof ACTION_ERRORS)[number];
-
-export class ActionRefused extends Error {
-  code: ActionError;
-  constructor(code: ActionError) {
-    super(code);
-    this.code = code;
-  }
-}
 
 type Run = {
   kind: KindId;
@@ -69,9 +50,6 @@ export type TrialDeps = {
 };
 
 const emptyResult = (): KindResult => ({ attempts: 0, outcome: null, answers: null, skipped: false });
-
-const includes = <T extends string>(list: readonly T[], value: unknown): value is T =>
-  (list as readonly unknown[]).includes(value);
 
 export function createTrial(deps: TrialDeps) {
   const idleMs = deps.idleMs ?? IDLE_MS;
@@ -149,7 +127,7 @@ export function createTrial(deps: TrialDeps) {
         mine.image = mine.closing ? null : event.image;
         mine.layer = event.layer;
         mine.expiresAt = event.expiresAt;
-      } else {
+      } else if (event.type === "scanned") {
         mine.phase = "scanned";
         mine.image = null;
         mine.expiresAt = null;
@@ -191,15 +169,7 @@ export function createTrial(deps: TrialDeps) {
 
   function setup(input: Record<string, unknown>) {
     if (run) throw new ActionRefused(run.closing ? "still_closing" : "not_now");
-    if (!includes(PHONES, input.phone)) throw new ActionRefused("bad_request");
-    const version = typeof input.version === "string" ? input.version.trim() : "";
-    if (version !== "" && !/^\d{1,2}(\.\d{1,2}){1,3}$/.test(version)) throw new ActionRefused("bad_version");
-    const name = typeof input.name === "string" ? normalizeName(input.name) : "";
-    if (!name || name.length > 100) throw new ActionRefused("bad_name");
-    if (isHubName(name, deps.hubNames)) throw new ActionRefused("hub_account");
-    phone = input.phone;
-    zaloVersion = version || null;
-    accountName = name;
+    ({ phone, zaloVersion, accountName } = readSetup(input, deps.hubNames));
     deps.record("setup", { phone, zalo_version: zaloVersion });
     step = nextOpenStep();
   }
@@ -295,6 +265,7 @@ export function createTrial(deps: TrialDeps) {
     const kind = isKind(step) ? step : null;
     const ended = last && last.kind === kind ? last : null;
     return {
+      part: "A" as const,
       step,
       stopped,
       finalStop: stopped !== null && FINAL_REASONS.includes(stopped),

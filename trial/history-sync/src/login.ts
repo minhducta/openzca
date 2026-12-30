@@ -34,6 +34,7 @@ export const SCAN_OUTCOMES = [
   "qr_expired",
   "confirm_timeout",
   "confirmed_by_mistake",
+  "confirmed",
   "wrong_account",
   "hub_account",
   "not_testable",
@@ -73,7 +74,9 @@ export type ScanRecord = {
 
 export type ScanEvent =
   | { type: "qr"; image: string; layer: number; expiresAt: number }
-  | { type: "scanned"; name: string | null; avatar: string | null; verdict: NameVerdict };
+  | { type: "scanned"; name: string | null; avatar: string | null; verdict: NameVerdict }
+  /** Only with `keepSession`: the phone agreed, and the caller now owns the session. */
+  | { type: "confirmed"; url: string | null };
 
 class ScanFailure extends Error {
   code: ScanError;
@@ -85,7 +88,7 @@ class ScanFailure extends Error {
   }
 }
 
-const CLIENT_HINTS = {
+export const CLIENT_HINTS = {
   "accept-language": "vi-VN,vi;q=0.9,fr-FR;q=0.8,fr;q=0.7,en-US;q=0.6,en;q=0.5",
   "sec-ch-ua": '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"',
   "sec-ch-ua-mobile": "?0",
@@ -192,6 +195,8 @@ export type ScanOptions = {
    */
   signal: AbortSignal;
   limits?: ScanLimits;
+  /** Part B wants the login. Part A leaves this out: there a confirm is a mistake and is logged out. */
+  keepSession?: boolean;
 };
 
 export async function runScan(options: ScanOptions): Promise<ScanRecord> {
@@ -317,6 +322,10 @@ export async function runScan(options: ScanOptions): Promise<ScanRecord> {
     if (confirm.error_code === EXPIRED) return end("confirm_timeout");
     if (confirm.error_code !== 0) throw new ScanFailure("confirm_answer", confirm.error_code);
 
+    if (options.keepSession && !signal.aborted) {
+      onEvent({ type: "confirmed", url: text(confirm.data?.url) });
+      return end("confirmed");
+    }
     record.logout = await logoutSession(ctx, limits.pauseMs);
     return end("confirmed_by_mistake");
   } catch (error) {

@@ -39,3 +39,17 @@ export function scan(
   });
   return { events, done };
 }
+
+/** What reaches stdout and stderr. It is passed on: the test runner reports its results on stdout too. */
+export function listenToOutput() {
+  const streams = [process.stdout, process.stderr];
+  const originals = streams.map((stream) => stream.write);
+  let seen = "";
+  streams.forEach((stream, i) => {
+    stream.write = function (this: typeof stream, chunk: unknown, ...rest: unknown[]) {
+      seen += typeof chunk === "string" ? chunk : Buffer.from(chunk as Uint8Array).toString("latin1");
+      return (originals[i] as (...args: unknown[]) => boolean).call(stream, chunk, ...rest);
+    } as typeof stream.write;
+  });
+  return { text: () => seen, restore: () => streams.forEach((stream, i) => (stream.write = originals[i]!)) };
+}
