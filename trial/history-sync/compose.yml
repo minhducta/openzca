@@ -1,0 +1,65 @@
+# Project name with `-p`. Settings: README.md. Values come from the environment or an env file, never from here.
+x-limits: &limits
+  image: ${TRIAL_IMAGE:?image tag}
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  pids_limit: 128
+  ulimits:
+    core: 0
+  labels:
+    project: ${TRIAL_LABEL:?project label}
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "2" }
+
+services:
+  harness:
+    <<: *limits
+    # The only network it has: no way out but the gate.
+    networks: [inner]
+    # One CPU. Compose 2.6.0 drops `cpus:` without a word and reads `deploy…cpus: "1"` as a billionth of one.
+    cpu_period: 100000
+    cpu_quota: 100000
+    mem_limit: 2g
+    # Docker drops the swap limit on a kernel without swap accounting (`docker info`: "No swap limit
+    # support"). Swappiness 1 then makes swapping this memory out a last resort, not impossible.
+    # 0 would be better, but Compose 2.6.0 treats it as "not set".
+    memswap_limit: 2g
+    mem_swappiness: 1
+    tmpfs:
+      - /run/trial:size=1m,mode=0700,uid=1000,gid=1000
+      - /tmp:size=16m,mode=0700,uid=1000,gid=1000
+    environment:
+      PORT: "8086"
+      EGRESS_PROXY: http://gate:3128
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?origin of the page}
+      HUB_CHANNEL_NAMES: ${HUB_CHANNEL_NAMES:?JSON array of names}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+
+  gate:
+    <<: *limits
+    command: ["node", "src/gate-main.ts"]
+    networks: [inner, outer]
+    ports: ["${TRIAL_PUBLISH:?address:port}:8086"]
+    cpu_period: 100000
+    cpu_quota: 50000
+    mem_limit: 256m
+    memswap_limit: 256m
+    mem_swappiness: 1
+    environment:
+      PORT: "8086"
+      HARNESS_HOST: harness
+      PROXY_PORT: "3128"
+
+networks:
+  inner:
+    internal: true
+    labels:
+      project: ${TRIAL_LABEL:?project label}
+  outer:
+    labels:
+      project: ${TRIAL_LABEL:?project label}

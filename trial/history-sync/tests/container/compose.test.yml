@@ -1,0 +1,31 @@
+# On top of compose.yml: no container has a way out, and a stub answers for Zalo. The gate only connects to
+# public addresses, so the stub's network borrows a small range that is not routed on the Internet but is
+# not reserved either. It exists only while the test runs.
+services:
+  harness:
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+    volumes:
+      - ${TEST_CERTS:?}:/certs:ro
+
+  stub:
+    image: ${TRIAL_IMAGE}
+    command: ["node", "tests/container/stub-main.ts"]
+    user: "1000:1000"
+    labels:
+      project: ${TRIAL_LABEL}
+    volumes:
+      - ${TEST_CERTS}:/certs:ro
+      - ${TEST_DIR:?}:/app/tests:ro
+    environment:
+      TEST_ORIGIN: ${PUBLIC_ORIGIN}
+    networks:
+      outer:
+        aliases: [id.zalo.me, chat.zalo.me, jr.chat.zalo.me, jr.zaloapp.com]
+
+networks:
+  outer:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${TEST_SUBNET:?}
