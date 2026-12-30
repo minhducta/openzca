@@ -19,6 +19,8 @@ x-limits: &limits
 services:
   harness:
     <<: *limits
+    # Stopping goes the other way round: the gate stays up until the harness has logged out through it.
+    depends_on: [gate]
     # The only network it has: no way out but the gate.
     networks: [inner]
     # One CPU. Compose 2.6.0 drops `cpus:` without a word and reads `deploy…cpus: "1"` as a billionth of one.
@@ -39,6 +41,10 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?origin of the page}
       HUB_CHANNEL_NAMES: ${HUB_CHANNEL_NAMES:?JSON array of names}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      TRIAL_PART: ${TRIAL_PART:-A}
+      # Part B only; the harness does not start part B without them.
+      PART_B_LOGIN: ${PART_B_LOGIN:-}
+      HUB_UID_HASHES: ${HUB_UID_HASHES:-}
 
   gate:
     <<: *limits

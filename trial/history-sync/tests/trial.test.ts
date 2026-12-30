@@ -3,9 +3,10 @@ import { afterEach, describe, test } from "node:test";
 import type { ScanRecord } from "../src/login.ts";
 import { runScan } from "../src/login.ts";
 import { createRecorder } from "../src/results.ts";
-import { MAX_SCANS_PER_KIND, createTrial, type ActionError, type Trial } from "../src/trial.ts";
+import type { ActionError } from "../src/setup.ts";
+import { MAX_SCANS_PER_KIND, createTrial, type Trial } from "../src/trial.ts";
 import { newContext } from "../src/zca.ts";
-import { ACCOUNT, FAST, HUB, stubEgress, until } from "./support/helpers.ts";
+import { ACCOUNT, FAST, HUB, listenToOutput, stubEgress, until } from "./support/helpers.ts";
 import { createStubZalo, type StubOptions } from "./support/stub-zalo.ts";
 
 const ANSWERS = { box: "yes", app: "zalo_web", device: "other", warning: "yes", second_scan: "no" };
@@ -210,11 +211,7 @@ test("nothing personal is printed: markers in every field Zalo or the user fills
   open.push(trial);
 
   // Anything written past the recorder counts as well.
-  const originals = [process.stdout.write, process.stderr.write] as const;
-  let leaked = "";
-  const spy = ((chunk: unknown) => ((leaked += String(chunk)), true)) as typeof process.stdout.write;
-  process.stdout.write = spy;
-  process.stderr.write = spy;
+  const output = listenToOutput();
   try {
     const name = `${MARK}-name`;
     const person = { display_name: name, avatar: `https://a.example/${MARK}-avatar`, uid: `${MARK}-uid` };
@@ -237,11 +234,11 @@ test("nothing personal is printed: markers in every field Zalo or the user fills
     }
     trial.act({ type: "stop" });
   } finally {
-    [process.stdout.write, process.stderr.write] = originals;
+    output.restore();
   }
   assert.equal(lines.filter((l) => l.includes('"event":"scan"')).length, 4);
   assert.ok(!lines.join("").includes(MARK), lines.join(""));
-  assert.ok(!leaked.includes(MARK));
+  assert.ok(!output.text().includes(MARK));
   assert.ok(!JSON.stringify(trial.view()).includes(MARK), "the page keeps nothing after a stop");
 });
 

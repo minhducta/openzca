@@ -1,26 +1,7 @@
 // What the page shows, as plain data: `render(state, ui)` returns a tree that app.js puts on screen and
 // the tests read. No DOM here, and no text from outside is ever treated as HTML.
-
-/** h("p.note", {attributes}, ...children) */
-export function h(tag, props, ...children) {
-  const [name, ...classes] = tag.split(".");
-  return {
-    tag: name,
-    class: classes.join(" "),
-    props: props ?? {},
-    children: children.flat(3).filter((c) => c !== null && c !== undefined && c !== false && c !== ""),
-  };
-}
-
-const button = (label, action, extra = {}) => h("button.main", { type: "button", action, ...extra }, label);
-const minor = (label, action, extra = {}) => h("button.minor", { type: "button", action, ...extra }, label);
-const list = (...items) => h("ol", null, items.filter(Boolean).map((item) => h("li", null, item)));
-const bullets = (...items) => h("ul", null, items.filter(Boolean).map((item) => h("li", null, item)));
-const b = (text) => h("strong", null, text);
-const note = (kind, ...children) => h(`div.note.${kind}`, { role: kind === "bad" ? "alert" : "status" }, children);
-
-const DEVICES_PATH =
-  "Trên điện thoại, mở Zalo → Cá nhân → Cài đặt → Tài khoản và bảo mật → Thiết bị đăng nhập.";
+import { b, bullets, button, checkDevices, h, list, minor, note } from "./ui.js";
+import { renderPartB } from "./view-b.js";
 
 export const STEP_NAMES = {
   setup: "Chuẩn bị",
@@ -76,6 +57,7 @@ export const ERRORS = {
   still_closing: "Lần quét trước chưa kết thúc. Hãy bấm Từ chối trên điện thoại rồi thử lại sau ít phút.",
   too_many_scans: "Đã thử kiểu mã này quá nhiều lần. Hãy bấm “Bỏ qua kiểu này” và báo cho đội.",
   answers_missing: "Còn câu chưa trả lời. Câu nào không rõ, hãy chọn “Không chắc”.",
+  too_many_syncs: "Đã đồng bộ quá nhiều lần ở bước này. Hãy bấm “Bỏ qua bước này” và báo cho đội.",
   too_many_requests: "Trang nhận quá nhiều yêu cầu. Hãy đợi vài phút rồi thử lại.",
   too_many_codes: "Đang có quá nhiều mã chờ duyệt. Hãy đợi vài phút rồi thử lại, hoặc báo cho đội.",
   not_paired: "Trình duyệt này chưa được duyệt, hoặc một trình duyệt khác vừa được duyệt thay.",
@@ -84,13 +66,6 @@ export const ERRORS = {
   internal: "Trang gặp lỗi. Hãy thử lại; nếu vẫn lỗi, báo cho đội.",
   offline: "Không kết nối được tới trang. Hãy kiểm tra mạng của máy tính; trang sẽ tự thử lại.",
 };
-
-const checkDevices = (reason) => [
-  reason,
-  " ",
-  DEVICES_PATH,
-  " Nếu thấy một phiên web vừa tạo lúc này, hãy bấm đăng xuất phiên đó.",
-];
 
 /** What a finished scan means, and what to do. */
 export const OUTCOMES = {
@@ -102,6 +77,8 @@ export const OUTCOMES = {
       b("Đã hết thời gian chờ điện thoại. "),
       "Nếu màn hình xác nhận còn mở, hãy bấm Từ chối. Nếu đã đọc được màn hình đó, hãy trả lời các câu hỏi; nếu chưa, hãy lấy mã mới.",
     ),
+  // Only part B keeps a login, and it goes straight on.
+  confirmed: () => note("good", "Điện thoại đã đồng ý."),
   confirmed_by_mistake: (ended) =>
     ended.logout === "ok"
       ? note(
@@ -185,7 +162,7 @@ function questionForm(ui, canSave) {
 const askDecline = () =>
   note("warn", "Đọc xong màn hình xác nhận, hãy bấm ", b("Từ chối"), " trên điện thoại. Không bấm đồng ý.");
 
-const troubles = () =>
+export const troubles = () =>
   h(
     "details",
     null,
@@ -200,17 +177,9 @@ const troubles = () =>
     ),
   );
 
-function setupStep(state, ui) {
+/** Which phone and which account. Both parts start with it. */
+export function setupForm(ui) {
   return [
-    h("h2", null, "Chuẩn bị"),
-    h("p", null, "Phần này xem kiểu mã QR nào làm điện thoại hiện ô “Đồng bộ tin nhắn”. Anh/chị quét ba hoặc bốn mã, xem màn hình xác nhận, rồi luôn bấm ", b("Từ chối"), "."),
-    h("h3", null, "Biết trước để yên tâm"),
-    bullets(
-      ["Điện thoại có thể hiện ", b("cảnh báo đỏ về thiết bị lạ"), ". Đây là điều dự kiến: ghi lại và làm tiếp."],
-      "Nếu tài khoản thử đang mở Zalo Web ở đâu đó, phiên đó có thể bị đăng xuất.",
-      "Chỉ dùng tài khoản thử, không dùng tài khoản đang nối với hub.",
-      "Để yên 30 phút, trang tự dừng và quên tên tài khoản. Kết quả đã lưu vẫn còn.",
-    ),
     h(
       "fieldset",
       null,
@@ -243,6 +212,21 @@ function setupStep(state, ui) {
       h("span.hint", null, "Gõ đúng như trong Zalo, kể cả dấu và chữ hoa. Trang dùng tên này để tự dừng nếu quét nhầm tài khoản."),
     ),
     button("Bắt đầu", "setup", { disabled: ui.busy }),
+  ];
+}
+
+function setupStep(state, ui) {
+  return [
+    h("h2", null, "Chuẩn bị"),
+    h("p", null, "Phần này xem kiểu mã QR nào làm điện thoại hiện ô “Đồng bộ tin nhắn”. Anh/chị quét ba hoặc bốn mã, xem màn hình xác nhận, rồi luôn bấm ", b("Từ chối"), "."),
+    h("h3", null, "Biết trước để yên tâm"),
+    bullets(
+      ["Điện thoại có thể hiện ", b("cảnh báo đỏ về thiết bị lạ"), ". Đây là điều dự kiến: ghi lại và làm tiếp."],
+      "Nếu tài khoản thử đang mở Zalo Web ở đâu đó, phiên đó có thể bị đăng xuất.",
+      "Chỉ dùng tài khoản thử, không dùng tài khoản đang nối với hub.",
+      "Để yên 30 phút, trang tự dừng và quên tên tài khoản. Kết quả đã lưu vẫn còn.",
+    ),
+    setupForm(ui),
   ];
 }
 
@@ -352,7 +336,7 @@ function finishStep(state, ui) {
   ];
 }
 
-const STOP_TEXTS = {
+export const STOP_TEXTS = {
   user: "Anh/chị đã dừng thử nghiệm.",
   idle: "Trang tự dừng vì 30 phút không có thao tác.",
   shutdown: "Đội đang khởi động lại trang.",
@@ -408,7 +392,7 @@ function stepsList(state, ui) {
   );
 }
 
-const stopBar = (ui) =>
+export const stopBar = (ui) =>
   h(
     "footer",
     null,
@@ -460,6 +444,7 @@ export function render(state, ui) {
   if (!state) return h("main.single", null, error ?? h("p.loading", null, "Đang tải…"));
   const trial = state.trial;
   if (!trial || ui.smallScreen) return h("main.single", null, error, accessView(state.access, ui));
+  if (trial.part === "B") return renderPartB(trial, ui, error);
   const body = trial.stopped ? stoppedView(trial, ui) : (VIEWS[trial.step] ?? scanStep)(trial, ui);
   return h(
     "div.layout",

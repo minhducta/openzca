@@ -1,12 +1,17 @@
 import { codegenBlocked } from "./codegen.ts";
 import { startAdmin, adminSocketPath } from "./admin.ts";
+import { readHubUids } from "./hub-uids.ts";
+import { FIREFOX_UA } from "./kinds.ts";
 import { runScan } from "./login.ts";
 import { createEgress } from "./net.ts";
 import { createPairing } from "./pairing.ts";
 import { createRecorder } from "./results.ts";
 import { createPageServer } from "./server.ts";
+import { openSession } from "./session.ts";
+import { LOGIN_KINDS } from "./steps-b.ts";
 import { createTrial } from "./trial.ts";
-import { newContext } from "./zca.ts";
+import { createTrialB } from "./trial-b.ts";
+import { loadZProto, newContext } from "./zca.ts";
 
 /** Compose stops the container after 30 s. */
 const SHUTDOWN_MS = 25_000;
@@ -50,11 +55,41 @@ if (!codegenBlocked()) configError("node must run with --disallow-code-generatio
 
 const egress = createEgress(setting("EGRESS_PROXY"));
 const pairing = createPairing();
-const trial = createTrial({
-  record,
-  hubNames: hubNames(),
-  scan: (options) => runScan({ ...options, ctx: newContext(egress, options.kind.userAgent) }),
-});
+
+function partA() {
+  return createTrial({
+    record,
+    hubNames: hubNames(),
+    scan: (options) => runScan({ ...options, ctx: newContext(egress, options.kind.userAgent) }),
+  });
+}
+
+function partB() {
+  const isHubUid = readHubUids(setting("HUB_UID_HASHES")) ?? configError("HUB_UID_HASHES has the wrong form, see README.md");
+  const loginKind = LOGIN_KINDS.find((kind) => kind === setting("PART_B_LOGIN"));
+  return createTrialB({
+    record,
+    hubNames: hubNames(),
+    loginKind: loginKind ?? configError(`PART_B_LOGIN must be one of ${LOGIN_KINDS.join(", ")}`),
+    fetch: egress.fetch,
+    loadDecoder: () => loadZProto(newContext(egress, FIREFOX_UA)),
+    scan: async (options) => {
+      const ctx = newContext(egress, options.kind.userAgent);
+      let confirmUrl: string | null = null;
+      const result = await runScan({
+        ...options,
+        ctx,
+        keepSession: true,
+        onEvent: (event) => (event.type === "confirmed" ? (confirmUrl = event.url) : options.onEvent(event)),
+      });
+      return { record: result, open: (signal) => openSession({ ctx, confirmUrl, egress, isHubUid, signal }) };
+    },
+  });
+}
+
+const part = process.env.TRIAL_PART || "A";
+if (part !== "A" && part !== "B") configError("TRIAL_PART must be A or B");
+const trial = part === "B" ? partB() : partA();
 const server = createPageServer({
   trial,
   pairing,
@@ -63,7 +98,7 @@ const server = createPageServer({
 });
 
 await startAdmin(pairing, adminSocketPath(), () => record("paired"));
-server.listen(Number(process.env.PORT ?? 8086), "0.0.0.0", () => record("started", { codegen_blocked: true }));
+server.listen(Number(process.env.PORT ?? 8086), "0.0.0.0", () => record("started", { part, codegen_blocked: true }));
 
 let stopping = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

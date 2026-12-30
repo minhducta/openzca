@@ -3,7 +3,8 @@ import { describe, test } from "node:test";
 import * as page from "../public/view.js";
 import { SCAN_ERRORS, SCAN_OUTCOMES } from "../src/login.ts";
 import { ANSWER_CHOICES, KIND_IDS, STEPS, STOP_REASONS } from "../src/steps.ts";
-import { ACTION_ERRORS, createTrial, type TrialView } from "../src/trial.ts";
+import { ACTION_ERRORS } from "../src/setup.ts";
+import { createTrial, type TrialView } from "../src/trial.ts";
 
 type Node = { tag: string; class: string; props: Record<string, unknown>; children: (Node | string)[] };
 const { ERRORS, OUTCOMES, QUESTIONS, STEP_NAMES } = page as unknown as {

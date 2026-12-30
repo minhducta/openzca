@@ -56,3 +56,6 @@ details { margin-top: 20px; }
 summary { cursor: pointer; color: var(--blue); }
 footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
 footer details { margin-top: 12px; font-size: 15px; }
+.conversation { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; }
+.conversation legend { padding: 0 6px; margin: 0; }
+.conversation p { margin: 0 0 6px; }
