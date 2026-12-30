@@ -19,6 +19,8 @@ x-limits: &limits
 services:
   harness:
     <<: *limits
+    # Stopping goes the other way round: the gate stays up until the harness has logged out through it.
+    depends_on: [gate]
     # The only network it has: no way out but the gate.
     networks: [inner]
     # One CPU. Compose 2.6.0 drops `cpus:` without a word and reads `deploy…cpus: "1"` as a billionth of one.

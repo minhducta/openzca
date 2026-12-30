@@ -92,7 +92,8 @@ code="$(wait_log "$stub" CODE | cut -d' ' -f2)"
 docker exec "$harness" node src/cli/pair.ts approve "$code" >/dev/null && ok "approval command" || fail "approval command"
 wait_log "$stub" STOP-NOW >/dev/null
 ok "K1 declined, K3 with a second scan and a confirm by mistake"
-docker stop "$harness" >/dev/null
+# Both at once, as `docker compose stop` and `down` do: the harness still needs the gate to log out.
+"${compose[@]}" stop harness gate >/dev/null 2>&1
 expect "stopped on the confirm screen: ends by itself" "$(inspect "$harness" '{{.State.ExitCode}}')" "0"
 wait_log "$stub" DONE >/dev/null
 expect "the late confirm was logged out" "$(docker wait "$stub")" "0"

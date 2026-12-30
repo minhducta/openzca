@@ -59,7 +59,7 @@ docker logs <gate>                                        # host names the harne
 - **approve** exits 0 when a browser was waiting with that code, 1 when none was (wrong, used, older than 60 minutes). The code is not a secret: it only works for the browser that already holds the matching cookie. A newly approved browser replaces the one before.
 - **check** exits 0 when the login page answers and the decoder loads; it prints the decoder's SHA-256. Exit **3** means the decoder needs `new Function`: stop and ask, do not remove the Node flag. Exit 1 is any other failure.
 - **Restarting the harness** loses the page's state and the approval, not the printed results. The user gets a new code and can jump to the step they were at.
-- **Stop with `docker compose stop` or `down`, never `kill`:** on the confirm screen the harness waits up to 25 s for the phone, to log out a session confirmed at the last moment.
+- **Stop with `docker compose stop` or `down`, never `kill`:** on the confirm screen the harness waits up to 25 s for the phone, to log out a session confirmed at the last moment. The gate has to outlive the harness, which logs out through it: Compose takes care of that (`depends_on`). Stopping the containers one by one, stop **the harness first, then the gate**.
 
 ## Part B
 
