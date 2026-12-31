@@ -33,6 +33,7 @@ import {
   normalizeAccountInfo,
   refreshCacheForProfile,
 } from "./lib/zalo-directory.js";
+import { resolveZaloApiVersion } from "./lib/zalo-api-version.js";
 import { commandPathLabel, getDebugOptions, resolveDebugEnabled, writeDebugLine } from "./lib/debug-log.js";
 import { setRootDebugScope } from "./lib/debug-log.js";
 import {
@@ -483,6 +484,13 @@ program
   .showHelpAfterError();
 
 program.hook("preAction", (_parent, actionCommand) => {
+  try {
+    resolveZaloApiVersion();
+  } catch (error) {
+    // Stop before anything runs: `serve` would otherwise start and then fail every request.
+    console.error(`Error: ${toErrorText(error)}`);
+    process.exit(1);
+  }
   if (!resolveDebugEnabled(actionCommand)) {
     return;
   }
@@ -2587,6 +2595,10 @@ program
               }
               unregisterShutdown();
               unregisterShutdown = () => {};
+              // Only the number: what Zalo sends in this command is unknown, and never handled or logged.
+              if (api.listener.ignored551Count > 0) {
+                console.error(`Zalo command 551 ignored: ${api.listener.ignored551Count} frame(s)`);
+              }
               resolve();
             };
 

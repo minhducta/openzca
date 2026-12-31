@@ -18,6 +18,7 @@ export type FakeFixture = {
   oldMessages?: { user?: unknown[]; group?: unknown[] };
   liveMessages?: Array<{ type: 0 | 1; data: Record<string, unknown> }>;
   loginError?: string;
+  ignored551Count?: number;
   qrImage?: string;
   qrScanDelayMs?: number;
   qrDeclined?: boolean;
@@ -74,6 +75,7 @@ export async function runCli(
           env: {
             ...process.env,
             OPENZCA_HOME: options.home,
+            TSX_TSCONFIG_PATH: path.join(repoRoot, "tsconfig.json"), // maps zca-js to vendor/, the cwd is elsewhere
             OPENZCA_FAKE_API: fixturePath,
             OPENZCA_FAKE_LOG: logPath,
             OPENZCA_DEBUG: "",
@@ -113,12 +115,13 @@ export async function runCli(
   }
 }
 
-/** Replaces run-specific paths so outputs can be compared across runs. */
+/** Replaces run-specific paths and the per-OS "open a file" command so outputs can be compared across runs. */
 export function normalizeOutput(text: string, home: string): string {
   const realHome = home.startsWith("/var/") ? `/private${home}` : home;
   return text
     .split(realHome).join("<HOME>")
     .split(home).join("<HOME>")
+    .replace(/(run: )(?:xdg-open|open|start "") /g, "$1<OPEN> ")
     .replace(/\/(?:private\/)?(?:var\/folders\/[^\s'"]+?|tmp)\/openzca-[A-Za-z0-9-]+/g, "<TMP>");
 }
 
@@ -148,6 +151,7 @@ export async function spawnCli(
       env: {
         ...process.env,
         OPENZCA_HOME: options.home,
+        TSX_TSCONFIG_PATH: path.join(repoRoot, "tsconfig.json"), // maps zca-js to vendor/, the cwd is elsewhere
         OPENZCA_FAKE_API: fixturePath,
         OPENZCA_FAKE_LOG: path.join(scratch, "calls.jsonl"),
         OPENZCA_DEBUG: "",

@@ -67,7 +67,7 @@
   },
   "auth login qr": {
     "status": 0,
-    "stdout": "\nScan this QR in your Zalo app:\n\nThis terminal does not support inline QR rendering.\nQR code saved to: <HOME>/qr.png\nQR file path: <HOME>/qr.png\nIf QR is not visible, run: open '<HOME>/qr.png'\nScanned by: Fake Scanner\nLogged in profile t as Fake Me (100000000000000001)\nCache refreshed: 2 friends, 1 groups\n",
+    "stdout": "\nScan this QR in your Zalo app:\n\nThis terminal does not support inline QR rendering.\nQR code saved to: <HOME>/qr.png\nQR file path: <HOME>/qr.png\nIf QR is not visible, run: <OPEN> '<HOME>/qr.png'\nScanned by: Fake Scanner\nLogged in profile t as Fake Me (100000000000000001)\nCache refreshed: 2 friends, 1 groups\n",
     "stderr": "",
     "calls": "{\"method\":\"loginQR\",\"args\":[{\"qrPath\":\"<HOME>/qr.png\"}]}\n{\"method\":\"fetchAccountInfo\",\"args\":[]}\n{\"method\":\"getAllFriends\",\"args\":[]}\n{\"method\":\"getAllGroups\",\"args\":[]}\n{\"method\":\"getGroupInfo\",\"args\":[[\"300\"]]}"
   },

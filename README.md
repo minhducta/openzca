@@ -19,7 +19,7 @@ Or run without installing:
 npx openzca --help
 ```
 
-Requires Node.js 22.13+.
+Requires Node.js 22.15+.
 
 The built-in DB backend now uses Node's official `node:sqlite` module, so no extra `sqlite3` native addon is installed.
 
@@ -413,6 +413,10 @@ Optional overrides:
 - `OPENZCA_LISTEN_MEDIA_FETCH_TIMEOUT_MS`: max download time per inbound media URL (default `10000`)
   - Set to `0` to disable timeout.
 - `OPENZCA_LISTEN_MEDIA_LEGACY_DIR=1`: use legacy storage at `~/.openzca/profiles/<profile>/inbound-media`
+
+Zalo API version:
+
+- `OPENZCA_ZALO_API_TYPE` (default `30`) and `OPENZCA_ZALO_API_VERSION` (default `685`): the client type and version openzca reports to Zalo at login and on every request. They are fixed and never detected from Zalo Web. Unset or empty means the default; anything that is not a positive integer stops the command with an error.
 
 Listener resilience override:
 

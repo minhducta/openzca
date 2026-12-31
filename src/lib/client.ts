@@ -14,6 +14,7 @@ import {
 import { loadCredentials, saveCredentials } from "./store.js";
 import type { StoredCredentials } from "./types.js";
 import { OpError } from "./errors.js";
+import { resolveZaloApiVersion } from "./zalo-api-version.js";
 
 function renderInlineQrPngIfSupported(
   pngBase64: string,
@@ -171,6 +172,7 @@ export function createZaloClient(options?: Partial<Pick<Options, "selfListen">>)
     imageMetadataGetter,
     logging: false,
     ...options,
+    ...resolveZaloApiVersion(),
   });
 }
 
