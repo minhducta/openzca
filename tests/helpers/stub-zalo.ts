@@ -125,8 +125,11 @@ export function createStubZalo(options: { wsUrl?: string } = {}) {
 }
 export type StubZalo = ReturnType<typeof createStubZalo>;
 
-/** Zalo's WebSocket on a local port: sends the cipher key, then whatever the test pushes. */
-export async function createStubSocket() {
+/**
+ * Zalo's WebSocket on a local port: sends the cipher key, then whatever the test pushes. `answer` gets the frames that
+ * carry a request id and returns the data of the reply.
+ */
+export async function createStubSocket(answer?: (cmd: number, data: Record<string, unknown>) => Record<string, unknown>) {
   const server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
   await new Promise((resolve) => server.once("listening", resolve));
   const sockets = new Set<WebSocket>();
@@ -140,6 +143,12 @@ export async function createStubSocket() {
   server.on("connection", (socket) => {
     sockets.add(socket);
     send(socket, 1, 1, { key: randomBytes(16).toString("base64") });
+    socket.on("message", (raw: Buffer) => {
+      const { data, reqId } = JSON.parse(raw.subarray(4).toString()) as { data: Record<string, unknown>; reqId?: string };
+      const cmd = raw.readUInt16LE(1);
+      if (!answer || !reqId) return;
+      send(socket, cmd, 0, { error_code: 0, encrypt: 0, data: JSON.stringify({ error_code: 0, data: { ...answer(cmd, data), reqId } }) });
+    });
   });
   return {
     url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/`,

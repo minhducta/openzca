@@ -1,0 +1,132 @@
+{
+  "about": "Contract between openzca (src/lib/history-sync/text.ts) and zalo-bot-hub: normalised text and hex HMAC-SHA256 of its UTF-8 bytes. hash is null when nothing is left. All texts are made up.",
+  "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "cases": [
+    {
+      "name": "plain",
+      "text": "Hello",
+      "normalized": "Hello",
+      "hash": "0adc968519e7e86e9fde625df7037baeab85ea5001583b93b9f576258bf7b20c"
+    },
+    {
+      "name": "inner spaces and lines stay",
+      "text": "a  b\n\nc",
+      "normalized": "a  b\n\nc",
+      "hash": "fb8da00675e3c778f7869036da91c2af275ef43cf6f7ed41c79681171a9377f4"
+    },
+    {
+      "name": "trimmed",
+      "text": "  \t Hello \n",
+      "normalized": "Hello",
+      "hash": "0adc968519e7e86e9fde625df7037baeab85ea5001583b93b9f576258bf7b20c"
+    },
+    {
+      "name": "Windows and old Mac line ends",
+      "text": "a\r\nb\rc\r\n",
+      "normalized": "a\nb\nc",
+      "hash": "c06ed65e67d3eac4e2d2e56d10887e9f0c543775de463033908308deb50ff3d7"
+    },
+    {
+      "name": "decomposed Vietnamese becomes NFC",
+      "text": "Tie\u0302\u0301ng Vie\u0323\u0302t",
+      "normalized": "Ti\u1ebfng Vi\u1ec7t",
+      "hash": "8f494c2e566bf30699a2c8a2e1723becb8149051f2679f182170d60e9261a600"
+    },
+    {
+      "name": "composed Vietnamese",
+      "text": "Ti\u1ebfng Vi\u1ec7t",
+      "normalized": "Ti\u1ebfng Vi\u1ec7t",
+      "hash": "8f494c2e566bf30699a2c8a2e1723becb8149051f2679f182170d60e9261a600"
+    },
+    {
+      "name": "no-break and ideographic spaces are trimmed",
+      "text": "\u00a0\u3000Hello\u2003\u00a0",
+      "normalized": "Hello",
+      "hash": "0adc968519e7e86e9fde625df7037baeab85ea5001583b93b9f576258bf7b20c"
+    },
+    {
+      "name": "next line (U+0085) is trimmed",
+      "text": "\u0085Hello\u0085",
+      "normalized": "Hello",
+      "hash": "0adc968519e7e86e9fde625df7037baeab85ea5001583b93b9f576258bf7b20c"
+    },
+    {
+      "name": "byte order mark and zero-width space stay",
+      "text": "\ufeffHello\u200b",
+      "normalized": "\ufeffHello\u200b",
+      "hash": "b6b58becdf38a8f83987310602001854c3c7e65d1a93dd632cc52250e3ccaa61"
+    },
+    {
+      "name": "reply",
+      "text": "Yes\n[reply context: Someone: the quoted text]",
+      "normalized": "Yes",
+      "hash": "bf791cdf826eeba161edfd331f184ab0b9ec3ec1325b5ded08d8cda9b1084d64"
+    },
+    {
+      "name": "reply, Windows line ends and spaces around",
+      "text": "Yes \r\n[reply context: Someone: the quoted text] \r\n",
+      "normalized": "Yes",
+      "hash": "bf791cdf826eeba161edfd331f184ab0b9ec3ec1325b5ded08d8cda9b1084d64"
+    },
+    {
+      "name": "reply whose quote holds brackets",
+      "text": "Yes\n[reply context: 123: a [b] c]",
+      "normalized": "Yes",
+      "hash": "bf791cdf826eeba161edfd331f184ab0b9ec3ec1325b5ded08d8cda9b1084d64"
+    },
+    {
+      "name": "only a reply context",
+      "text": "[reply context: Someone: the quoted text]",
+      "normalized": "",
+      "hash": null
+    },
+    {
+      "name": "reply context that is not the last line stays",
+      "text": "[reply context: Someone: x]\nYes",
+      "normalized": "[reply context: Someone: x]\nYes",
+      "hash": "69d9ac15e2071b90516f808114d53e0d6df5d6c5d288cdc93f0aeed686accfa7"
+    },
+    {
+      "name": "only the last reply context goes",
+      "text": "Yes\n[reply context: a: b]\n[reply context: c: d]",
+      "normalized": "Yes\n[reply context: a: b]",
+      "hash": "925995604b488e20f5510bc44880273af4485f9bc201270f58083891cd87e5b9"
+    },
+    {
+      "name": "reply context inside a line stays",
+      "text": "Yes [reply context: a: b]",
+      "normalized": "Yes [reply context: a: b]",
+      "hash": "800f9923ae6df9d3596f2813bf2a51a4db1109f23bd238f59d1d6b8a6b570bc4"
+    },
+    {
+      "name": "other bracket lines stay",
+      "text": "Yes\n[reply media attached: x]",
+      "normalized": "Yes\n[reply media attached: x]",
+      "hash": "54dd228f166d5cb3e8a21a5e802e7eda9c95dd9f0ae52d8e0ff3e547652d05e8"
+    },
+    {
+      "name": "unclosed reply context stays",
+      "text": "Yes\n[reply context: a: b",
+      "normalized": "Yes\n[reply context: a: b",
+      "hash": "6af4cdcc84bd1b9d4d311300244ef2542f5203a10db95a5307d2442e1c0bfd47"
+    },
+    {
+      "name": "emoji",
+      "text": "\ud83d\udc4d\ud83c\udffd ok",
+      "normalized": "\ud83d\udc4d\ud83c\udffd ok",
+      "hash": "e43f90c2093b3db4880fa55ca94f25aea87b6ecdf268f730c3b91b43190a43e3"
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "normalized": "",
+      "hash": null
+    },
+    {
+      "name": "only spaces",
+      "text": " \n\t ",
+      "normalized": "",
+      "hash": null
+    }
+  ]
+}
