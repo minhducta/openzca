@@ -4,6 +4,15 @@ import { EventEmitter } from "node:events";
 import net from "node:net";
 import { ThreadType } from "zca-js";
 import {
+  HISTORY_SYNC_ERRORS,
+  HistorySyncError,
+  type HistoryConversation,
+  type HistorySyncErrorCode,
+  type HistorySyncRequest,
+  type HistorySyncState,
+} from "./history-sync/sync.js";
+import type { HistoryReference } from "./history-sync/reference.js";
+import {
   getListenIpcSocketPath,
   type ListenerIpcCapability,
   type ListenerLike,
@@ -251,5 +260,84 @@ export class IpcOldMessagesListener extends EventEmitter {
 
   asListener(): ListenerLike {
     return this as unknown as ListenerLike;
+  }
+}
+
+export type HistorySyncHandlers = {
+  /** The listener accepted the request. */
+  onStarted(): void;
+  onState(state: HistorySyncState): void;
+  onConversations(conversations: HistoryConversation[]): void;
+  onItems(items: HistoryReference[]): void;
+};
+
+/** How long a stopped sync may take to tell the phone before the connection is cut. */
+const HISTORY_SYNC_STOP_MS = 5_000;
+
+/**
+ * Runs a history sync in the listener of the profile and resolves when it is complete. Aborting `signal` stops it.
+ *
+ * @throws {HistorySyncError} when it ends in any other way
+ */
+export async function runHistorySyncViaListenerIpc(
+  profile: string,
+  request: HistorySyncRequest,
+  handlers: HistorySyncHandlers,
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted) throw new HistorySyncError("stopped");
+  const socket = net.createConnection(getListenIpcSocketPath(profile));
+  let stopTimer: NodeJS.Timeout | undefined;
+  const onAbort = () => {
+    if (socket.connecting) return void socket.destroy();
+    socket.write(`${JSON.stringify({ kind: "stop" })}\n`);
+    stopTimer = setTimeout(() => socket.destroy(), HISTORY_SYNC_STOP_MS);
+  };
+  signal.addEventListener("abort", onAbort);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const fail = (code: HistorySyncErrorCode) => reject(new HistorySyncError(code));
+      const handleLine = (line: string) => {
+        const event = JSON.parse(line) as Record<string, any>;
+        switch (event.kind) {
+          case "history_sync_started":
+            return handlers.onStarted();
+          case "history_sync_state":
+            return handlers.onState(event.state);
+          case "history_sync_conversations":
+            return handlers.onConversations(event.conversations);
+          case "history_sync_items":
+            return handlers.onItems(event.items);
+          case "history_sync_end":
+            if (event.error === null) return resolve();
+            return fail(Object.hasOwn(HISTORY_SYNC_ERRORS, event.error) ? event.error : "listener_gone");
+          default:
+            return fail("listener_gone");
+        }
+      };
+      let buffer = "";
+      socket.setEncoding("utf8");
+      socket.on("connect", () => {
+        const { fromMs, hashKey, threadIds } = request;
+        const line = { kind: "history_sync", requestId: newRequestId(), profile, fromMs, hashKey, threadIds };
+        socket.write(`${JSON.stringify(line)}\n`);
+      });
+      socket.on("data", (chunk) => {
+        const lines = (buffer + String(chunk)).split("\n");
+        buffer = lines.pop()!;
+        try {
+          lines.filter(Boolean).forEach(handleLine);
+        } catch {
+          fail("listener_gone");
+        }
+      });
+      // Its message is not passed on; "close" always follows.
+      socket.on("error", () => undefined);
+      socket.on("close", () => fail(signal.aborted ? "stopped" : "listener_gone"));
+    });
+  } finally {
+    clearTimeout(stopTimer);
+    signal.removeEventListener("abort", onAbort);
+    socket.destroy();
   }
 }

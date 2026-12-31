@@ -33,6 +33,7 @@ import {
   normalizeAccountInfo,
   refreshCacheForProfile,
 } from "./lib/zalo-directory.js";
+import { resolveZaloApiVersion } from "./lib/zalo-api-version.js";
 import { commandPathLabel, getDebugOptions, resolveDebugEnabled, writeDebugLine } from "./lib/debug-log.js";
 import { setRootDebugScope } from "./lib/debug-log.js";
 import {
@@ -483,6 +484,13 @@ program
   .showHelpAfterError();
 
 program.hook("preAction", (_parent, actionCommand) => {
+  try {
+    resolveZaloApiVersion();
+  } catch (error) {
+    // Stop before anything runs: `serve` would otherwise start and then fail every request.
+    console.error(`Error: ${toErrorText(error)}`);
+    process.exit(1);
+  }
   if (!resolveDebugEnabled(actionCommand)) {
     return;
   }
@@ -2130,6 +2138,7 @@ program
           false,
         );
         const recycleExitCode = 75;
+        const recycleSyncWaitMs = parsePositiveIntFromEnv("OPENZCA_LISTEN_RECYCLE_SYNC_WAIT_MS", 20 * 60 * 1000);
         const includeReplyContext = parseToggleDefaultTrue(
           process.env.OPENZCA_LISTEN_INCLUDE_QUOTE_CONTEXT,
         );
@@ -2587,6 +2596,10 @@ program
               }
               unregisterShutdown();
               unregisterShutdown = () => {};
+              // Only the number: what Zalo sends in this command is unknown, and never handled or logged.
+              if (api.listener.ignored551Count > 0) {
+                console.error(`Zalo command 551 ignored: ${api.listener.ignored551Count} frame(s)`);
+              }
               resolve();
             };
 
@@ -2673,7 +2686,7 @@ program
           }
 
           if (recycleEnabled) {
-            recycleTimer = setTimeout(() => {
+            const recycle = () => {
               console.error(
                 `Listener recycle triggered after ${recycleMs}ms to prevent stale session.`,
               );
@@ -2704,6 +2717,16 @@ program
                 // ignore
               }
               finish();
+            };
+            recycleTimer = setTimeout(async () => {
+              const { historySync } = ipcServer ?? {};
+              if (historySync?.running) {
+                console.error(`Listener recycle waits for a history sync, at most ${recycleSyncWaitMs}ms.`);
+                await historySync.waitIdle(recycleSyncWaitMs);
+                await historySync.stop("listener_restart");
+              }
+              // It may have ended for another reason meanwhile.
+              if (!settled) recycle();
             }, recycleMs);
           }
 

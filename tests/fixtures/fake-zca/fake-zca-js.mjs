@@ -6,11 +6,15 @@
 //     "liveMessages": [ {"type": 0|1, "data": { …raw message… }} ] }
 //   liveMessages are emitted as "message" events (built like zca-js does) after the listener connects.
 //   An array answers successive calls (the last item repeats). Missing methods answer {"ok":true}.
+//   "ignored551Count": n is what the listener reports as ignored frames of command 551.
+//   "phone": { "conversations": […], … } is the phone of helpers/fake-phone.ts, for the history sync. "live": a raw
+//   message that arrives with every request to it.
 //   "delays": { "<method>": ms } makes a method answer after a pause.
 // OPENZCA_FAKE_LOG   file that receives one JSON line per call: {"method","args"}.
 import fs from "node:fs";
 import { EventEmitter } from "node:events";
 import { ThreadType, LoginQRCallbackEventType, ZaloApiError, UserMessage, GroupMessage } from "zca-js";
+import { createPhone } from "../../helpers/fake-phone.ts";
 
 export * from "zca-js";
 
@@ -53,10 +57,12 @@ function answer(fixture, method) {
 }
 
 class FakeListener extends EventEmitter {
-  constructor(fixture) {
+  constructor(fixture, phone) {
     super();
+    this.phone = phone;
     this.fixture = fixture;
     this.started = false;
+    this.ignored551Count = fixture.ignored551Count ?? 0;
   }
 
   start(options) {
@@ -81,6 +87,20 @@ class FakeListener extends EventEmitter {
     setImmediate(() => this.emit("closed", 1000, ""));
   }
 
+  async sendRequest(cmd, _subCmd, data) {
+    if (!this.started) throw new ZaloApiError("Listener is not connected");
+    record("listener.sendRequest", [cmd, { req: data.req, reason: data.reason }]);
+    const { err } = this.phone.frame(
+      cmd,
+      data,
+      (act, event) => this.emit("sync_event", { act, data: event }),
+      () => this.emit("disconnected", 1006, ""),
+    );
+    const { live } = this.fixture.phone;
+    if (cmd === 590 && live) this.emit("message", new UserMessage(this.fixture.ownId ?? "100000000000000001", structuredClone(live)));
+    return { code: err, message: "", data: { err } };
+  }
+
   requestOldMessages(threadType, lastId) {
     record("listener.requestOldMessages", [threadType, lastId ?? null]);
     const key = threadType === ThreadType.Group ? "group" : "user";
@@ -95,7 +115,8 @@ class FakeListener extends EventEmitter {
 }
 
 function createFakeApi(fixture) {
-  const listener = new FakeListener(fixture);
+  const phone = createPhone(fixture.phone ?? { conversations: [] });
+  const listener = new FakeListener(fixture, phone);
   const custom = new Map();
   const specials = {
     listener,
@@ -106,7 +127,11 @@ function createFakeApi(fixture) {
       language: "vi",
       uid: fixture.ownId ?? "100000000000000001",
       secretKey: "FAKE-SECRET-KEY",
+      options: { logging: false, polyfill: phone.fetch },
     }),
+    ...(fixture.phone
+      ? { decryptGlobalID: async (ids) => ({ data: await phone.resolveIds(ids, fixture.ownId ?? "100000000000000001") }) }
+      : {}),
     getCookie: () => ({
       toJSON: () => ({ cookies: [{ key: "zpw_sek", value: "FAKE-COOKIE-SECRET" }] }),
     }),

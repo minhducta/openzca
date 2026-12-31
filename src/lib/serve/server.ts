@@ -13,6 +13,13 @@ import { APP_HOME, listProfiles } from "../store.js";
 import { normalizeAccountInfo, refreshCacheForProfile } from "../zalo-directory.js";
 import type { ServeConfig } from "./config.js";
 import { HttpError, isSessionExpiredError, toHttpError } from "./errors.js";
+import {
+  HISTORY_PREVIEW_KIND,
+  readPreviewItems,
+  startHistoryPreview,
+  touchPreview,
+  type HistoryPreviewTimes,
+} from "./history-preview.js";
 import { JobStore, type Job } from "./jobs.js";
 import { checkMediaUrl, checkMediaPath } from "./media-guard.js";
 import { ProfileScheduler } from "./profile-queue.js";
@@ -37,6 +44,8 @@ export type ServeDeps = {
   version: string;
   /** Access log and server notices; defaults to stderr. */
   log?: (line: string) => void;
+  /** Shorter times for tests. */
+  historyPreview?: Partial<HistoryPreviewTimes>;
 };
 
 export type ServeApp = {
@@ -327,8 +336,16 @@ export function createServeApp(config: ServeConfig, deps: ServeDeps): ServeApp {
       const id = jobMatch[1];
       const job = JOB_ID_PATTERN.test(id) ? jobs.get(id) : undefined;
       if (!job || job.profile !== profile) throw new HttpError("not_found", "Job not found.");
-      if (method === "GET") return respond(res, profile, 200, job.view(), []);
+      if (method === "GET") {
+        touchPreview(job);
+        return respond(res, profile, 200, job.view(), []);
+      }
       if (method === "DELETE") {
+        if (job.kind === HISTORY_PREVIEW_KIND) {
+          jobs.cancel(job);
+          jobs.remove(job);
+          return respond(res, profile, 202, job.view(), []);
+        }
         if (job.kind !== "auth-login") {
           throw new HttpError("conflict", `A ${job.kind} job cannot be cancelled; it stops on its own.`);
         }
@@ -338,7 +355,21 @@ export function createServeApp(config: ServeConfig, deps: ServeDeps): ServeApp {
       throw new HttpError("method_not_allowed", "Use GET or DELETE.");
     }
 
+    const itemsMatch = /^\/jobs\/([^/]+)\/items$/.exec(rest);
+    if (itemsMatch) {
+      if (method !== "GET") throw new HttpError("method_not_allowed", "Use GET.");
+      const job = JOB_ID_PATTERN.test(itemsMatch[1]) ? jobs.get(itemsMatch[1]) : undefined;
+      if (!job || job.profile !== profile) throw new HttpError("not_found", "Job not found.");
+      return sendJson(res, 200, readPreviewItems(job, queryFields(url)));
+    }
+
     // endpoints that are not plain ops
+    if (rest === "/history/preview") {
+      if (method !== "POST") throw new HttpError("method_not_allowed", "Use POST.");
+      const body = await readBody(req, { bodyLimit: config.bodyLimit, uploadLimit: 0, allowMultipart: false });
+      const job = await startHistoryPreview(jobs, profile, body.fields, { log, times: deps.historyPreview });
+      return respond(res, profile, 202, job.view(), []);
+    }
     if (rest === "/auth/login") {
       if (method !== "POST") throw new HttpError("method_not_allowed", "Use POST.");
       const body = await readBody(req, { bodyLimit: config.bodyLimit, uploadLimit: 0, allowMultipart: false });

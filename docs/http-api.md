@@ -12,7 +12,7 @@ Contents:
 3. [Conventions](#3-conventions)
 4. [Errors](#4-errors)
 5. [Sessions, queues and limits](#5-sessions-queues-and-limits)
-6. [Jobs: `db sync` and QR login](#6-jobs-db-sync-and-qr-login)
+6. [Jobs: `db sync`, QR login and history preview](#6-jobs-db-sync-qr-login-and-history-preview)
 7. [Media](#7-media)
 8. [Working next to `zca listen`](#8-working-next-to-zca-listen)
 9. [Endpoint reference](#9-endpoint-reference)
@@ -187,7 +187,7 @@ Messages are the text the CLI prints after `Error:`.
 - Profiles never wait for each other.
 - Zalo's own rate limits are not known; keep the write interval conservative.
 
-## 6. Jobs: `db sync` and QR login
+## 6. Jobs: `db sync`, QR login and history preview
 
 Long operations run as jobs. Starting one answers `202` with the job; poll it with
 `GET /v1/profiles/{profile}/jobs/{jobId}`. Jobs live in memory: they do not survive a restart, and finished jobs
@@ -225,6 +225,9 @@ until `done` (`result: {profile, loggedIn, userId, displayName, cache}`) or `fai
 the server and never returned. A second `POST` while a login runs returns the same job (with the current QR).
 `DELETE …/jobs/{jobId}` cancels a login. The login fails after `OPENZCA_SERVE_LOGIN_TIMEOUT_MS`.
 
+**History preview.** `POST …/history/preview` collects references to old messages from the phone, see
+[section 9](#post-historypreview). It is the only kind besides the QR login that `DELETE` stops.
+
 `GET …/jobs` lists the profile's jobs.
 
 ## 7. Media
@@ -250,13 +253,16 @@ Zalo allows one WebSocket per account session. Uploads of files other than image
 second one:
 
 - **`zca listen` runs for the profile** (this openzca version): the server sends that work through the listener's
-  `listen.sock` (protocol 2: `hello`, `upload`, `upload_attachment`, `old_messages`).
+  `listen.sock` (protocol 2: `hello`, `upload`, `upload_attachment`, `old_messages`, `history_sync`).
 - **No listener runs:** the server opens the WebSocket of its own session only for the duration of the request
   and writes a transient owner record to `listener-owner.json`. A `zca listen` started meanwhile waits up to
   `OPENZCA_LISTEN_OWNER_WAIT_MS` (default 60 s) instead of failing. Requests of one profile that need the
   WebSocket run one after the other.
 - **An older `zca listen`** (protocol 1, openzca ≤ 0.1.60) cannot serve these requests: they answer
   `409 conflict` until the listener is restarted with this version. Plain sends, images and reads work.
+
+A history preview (`history_sync`) only runs inside a running `listen`; without one it answers `503`. The planned recycle
+of `listen` waits for it, at most `OPENZCA_LISTEN_RECYCLE_SYNC_WAIT_MS` (default 20 minutes), then stops it.
 
 If `listen` recycles or crashes in the middle of a request, that request fails; uploads are not retried because
 the file may already be sent.
@@ -276,7 +282,9 @@ Server endpoints:
 | POST | `/v1/profiles/{p}/auth/logout` | token | – | `{profile, loggedOut: true}`; also drops the server's session |
 | GET | `/v1/profiles/{p}/jobs` | token | – | `{jobs: [...]}` |
 | GET | `/v1/profiles/{p}/jobs/{jobId}` | token | – | job |
-| DELETE | `/v1/profiles/{p}/jobs/{jobId}` | token | – | `202` job (QR login only) |
+| DELETE | `/v1/profiles/{p}/jobs/{jobId}` | token | – | `202` job (QR login and history preview only) |
+| POST | `/v1/profiles/{p}/history/preview` | token | `fromMs`*, `hashKey`*, `threadIds`* | `202` job ([below](#post-historypreview)) |
+| GET | `/v1/profiles/{p}/jobs/{jobId}/items` | token | `after` | references of a history preview |
 
 Profile endpoints (paths after `/v1/profiles/{p}`; `*` = required). Lane: **R** read, **W** write, **L** local
 (no Zalo call or no queue), **J** job. **U** accepts uploads (section 7).
@@ -423,6 +431,96 @@ on `msgId` on the consumer side.
 - WebSocket rules of section 8 apply (through `listen.sock` when `listen` runs, otherwise a short lease). One
   `msg/since` per profile runs at a time: a second one answers `409 conflict`. It runs in the read lane and does not
   hold up sends. A long crawl can hit `OPENZCA_SERVE_REQUEST_TIMEOUT_MS` (`504`).
+
+### `POST …/history/preview`
+
+Asks the phone for old messages, over the WebSocket of the running `zca listen`, and keeps **references** to them: ids,
+time, kind and a keyed hash. No text and no names. It serves to compare what the phone has with what the caller stored.
+**The holder of the phone may have to confirm** in the Zalo app, within 120 s. Live messages, sends and uploads go on.
+
+Body (JSON):
+
+| Field | Meaning |
+|---|---|
+| `fromMs`* | Messages from this Unix time in ms (a number), at most 90 days ago |
+| `hashKey`* | 32 random bytes in hex, new for every job; never returned or logged |
+| `threadIds`* | 1 to 2,000 conversation ids (strings). The phone lists its conversations; only these are then asked for, the rest of the list is dropped at once |
+
+`202` with the job (`kind: "history-preview"`). `409` when one already runs for the profile (`X-Openzca-Job` names it),
+`503` when no `listen` runs or it is too old, `400` for bad fields.
+
+`GET …/jobs/{jobId}` adds `history`:
+
+```json
+{
+  "phase": "fetching",
+  "device": "active",
+  "decoderSha256": "…",
+  "listedAt": 1767150000000,
+  "listed": 118, "unresolved": 0,
+  "messages": 1200, "unknownSenders": 0, "items": 1150,
+  "conversations": [ { "threadId": "…", "chat": "group", "messages": 1150, "errors": [] } ]
+}
+```
+
+- `phase`: `starting`, `listing`, `fetching`. `device`, the phone's last word: `active`, `asleep`, `waiting_confirm`,
+  `confirmed`, `rejected`, `cancelled`, `busy`, `low_storage`, `logged_out`, or `null`.
+- `listedAt`: when the phone announced its list, so newer messages may be missing; `listed`: conversations in it; `unresolved`: how many of them Zalo gave
+  no id for (a wanted one may be among them).
+- `conversations`: the wanted ones that are in the list. `messages` is `null` until the conversation is read. `errors`
+  has one entry per piece that is missing: the phone's code, or `-1` when the request failed twice. A conversation
+  with `errors` is incomplete.
+- `messages`: read so far, repeated ones included; `items`: references kept.
+- The fields from `phase` to `unknownSenders` are absent until the listener's first report.
+
+`GET …/jobs/{jobId}/items?after=N` returns up to 1,000 references from position `N` (default 0):
+`{items, next, done}`. Pass `next` as the next `after`. `done: true` means the job is complete and this is the last page.
+References can be read while the job runs.
+
+```json
+{ "threadId": "…", "chat": "direct", "msgId": "…", "cliMsgId": "…", "ts": 1767100000000, "type": "text",
+  "recalled": false, "textHash": "…", "photoUrl": null, "direction": "in" }
+```
+
+- `msgId` or `cliMsgId` is `null` when the phone has none (often `msgId`, for messages the account sent).
+- `direction`: `in`, `out`, or `unknown` when Zalo did not name the sender (`unknownSenders` counts them).
+- `type`: `text`, `photo`, `sticker`, `file`, `voice`, `video`, `gif`, `link`, `location`, `deleted` (recalled), `other`.
+- `textHash`, only for `text`: hex HMAC-SHA256 with `hashKey` over the UTF-8 bytes of the normalised text; `null` when it is
+  empty. **Normalised**: `\r\n` and `\r` become `\n`; Unicode white space is trimmed at both ends; when the last line is
+  the `[reply context: …]` line `listen` appends, it is removed and the rest trimmed again; NFC. Test vectors for other
+  implementations: `tests/fixtures/history-text-vectors.json`.
+- `photoUrl`: only for photos, only `https`.
+
+A job ends `done` only when every wanted conversation was read, save for the pieces in `errors`. Otherwise it is
+`failed` and its references are dropped (`items` answers `409`). `error.code`:
+
+| Code | Meaning |
+|---|---|
+| `refused` | Zalo refused the sync request. |
+| `no_answer` | The phone did not answer. It may be offline. |
+| `phone_asleep` | Zalo is in the background on the phone and did not wake up. |
+| `not_confirmed` | The request was not confirmed on the phone in time. |
+| `rejected` | The request was refused on the phone. |
+| `phone_cancelled` | The sync was cancelled on the phone. |
+| `phone_busy` | The phone is syncing with another device. |
+| `low_storage` | The phone does not have enough free storage. |
+| `phone_logged_out` | The phone is logged out. |
+| `stalled` | The phone stopped sending data. |
+| `incomplete_list` | The phone could not send its whole list of conversations. |
+| `download` | The data from the phone could not be downloaded. |
+| `decoder` | Zalo's decoder could not be loaded. |
+| `decode` | The data from the phone could not be read. |
+| `id_lookup` | Zalo did not answer which conversations the phone listed. |
+| `too_many_messages` | The conversations hold more than 200,000 messages in this period. |
+| `connection` | The listener lost its connection to Zalo. |
+| `listener_restart` | The listener had to restart. |
+| `listener_gone` | The listener ended. |
+| `abandoned` | Nobody asked about the job for too long. |
+
+- At most 200,000 messages; over that the job fails, it never returns a part.
+- `DELETE …/jobs/{jobId}` stops the job, tells the phone and drops the references. On a finished job it forgets the job.
+- A running job that nobody asks about (`GET` of the job or its items) for 60 s stops by itself (`abandoned`).
+- References live in the server's memory only and are forgotten 10 minutes after the job ended.
 
 ### Examples
 
@@ -580,5 +678,6 @@ Everything above is tested with a scripted fake of zca-js. Still to check with a
 - whether a pooled session stays valid while `zca listen` recycles and logs in again with the same cookie;
 - history reads (`old_messages`) and uploads proxied through a running `listen`, including `msg/since` (page size,
   speed, and whether every self-sent message shows up in `old_messages`);
+- the history preview: Zalo's real decoder with its restrictions, and what an Android phone answers;
 - QR login in the server process, including QR expiry and renewal;
 - Zalo's tolerance of the default write interval (300 ms) and of parallel reads.
