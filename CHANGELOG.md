@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `OPENZCA_ZALO_API_TYPE` and `OPENZCA_ZALO_API_VERSION` override the client type and version reported to Zalo (defaults `30` and `685`, as before). A bad value stops the command.
 - `listen`: prints `Zalo command 551 ignored: <n> frame(s)` on stderr when it ends, if any came. The command is ignored as before.
 - `msg since <tsMs> [--json] [--max-pages n]` and `GET /v1/profiles/{p}/msg/since?ts=…&maxPages=…`: every message (DMs and groups, own messages included) since a Unix time in ms, as `listen --raw` payloads (without downloaded media), oldest first, with `complete`, `oldestTs`, `pages` and per-stream `stopReason`. For consumers that missed `listen --webhook` posts. Limited by `OPENZCA_SINCE_MAX_LOOKBACK_MS` (default 72 h).
+- `serve`: `POST /v1/profiles/{p}/history/preview` reads references to old messages (ids, time, kind, keyed hash; no text, no names) of chosen conversations from the phone, through the running `listen` (`listen.sock` capability `history_sync`). `GET …/jobs/{id}/items` pages them, `DELETE …/jobs/{id}` stops the job. The planned recycle of `listen` waits for it (`OPENZCA_LISTEN_RECYCLE_SYNC_WAIT_MS`).
 
 ### Changed
 

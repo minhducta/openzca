@@ -18,7 +18,12 @@ export type JobView = {
   cancelRequested?: boolean;
   result?: unknown;
   error?: { code: string; message: string };
+  /** history-preview: what is known so far, without the references. */
+  history?: unknown;
 };
+
+/** Data a job keeps beside its result: shown in the view, dropped when the job is cancelled or fails. */
+export type JobAttachment = { view(): unknown; drop(): void };
 
 const MAX_PROGRESS_LINES = 200;
 
@@ -37,6 +42,9 @@ export class Job {
   error?: { code: string; message: string };
   finishedAt?: number;
   shuttingDown = false;
+  history?: JobAttachment;
+  /** How long the finished job is kept, when not as long as the others. */
+  ttlMs?: number;
   done!: Promise<void>;
 
   constructor(
@@ -77,6 +85,7 @@ export class Job {
       ...(this.cancelRequested && !this.finished ? { cancelRequested: true } : {}),
       ...(this.status === "done" ? { result: this.result } : {}),
       ...(this.error ? { error: this.error } : {}),
+      ...(this.history ? { history: this.history.view() } : {}),
     };
   }
 }
@@ -116,6 +125,7 @@ export class JobStore {
           job.status = "failed";
           job.error = toError(error);
         }
+        job.history?.drop();
       } finally {
         job.qr = job.status === "done" ? undefined : job.qr;
         job.updatedAt = new Date();
@@ -126,7 +136,19 @@ export class JobStore {
   }
 
   get(id: string): Job | undefined {
-    return this.jobs.get(id);
+    const job = this.jobs.get(id);
+    if (!job || !this.expired(job)) return job;
+    this.jobs.delete(id);
+    return undefined;
+  }
+
+  /** Forgets a finished job. */
+  remove(job: Job): void {
+    if (job.finished) this.jobs.delete(job.id);
+  }
+
+  private expired(job: Job): boolean {
+    return job.finishedAt !== undefined && Date.now() - job.finishedAt > (job.ttlMs ?? this.ttlMs);
   }
 
   /** The unfinished job of this kind for the profile, if any. */
@@ -138,7 +160,7 @@ export class JobStore {
   }
 
   list(profile: string): Job[] {
-    return Array.from(this.jobs.values()).filter((job) => job.profile === profile);
+    return Array.from(this.jobs.values()).filter((job) => job.profile === profile && !this.expired(job));
   }
 
   /** Asks the job to stop; it keeps its slot (and status) until its work has really stopped. */
@@ -146,6 +168,7 @@ export class JobStore {
     if (job.finished || job.cancelRequested) return;
     job.cancelRequested = true;
     job.updatedAt = new Date();
+    job.history?.drop();
     job.controller.abort(new Error("cancelled"));
   }
 
@@ -161,9 +184,8 @@ export class JobStore {
   }
 
   private sweep(): void {
-    const now = Date.now();
     for (const [id, job] of this.jobs) {
-      if (job.finishedAt && now - job.finishedAt > this.ttlMs) this.jobs.delete(id);
+      if (this.expired(job)) this.jobs.delete(id);
     }
   }
 }

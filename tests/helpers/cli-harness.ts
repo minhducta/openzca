@@ -23,6 +23,7 @@ export type FakeFixture = {
   qrScanDelayMs?: number;
   qrDeclined?: boolean;
   delays?: Record<string, number>;
+  phone?: Partial<import("./fake-phone.js").PhoneOptions> & { live?: Record<string, unknown> };
 };
 
 export type CliRun = {

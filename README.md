@@ -424,6 +424,7 @@ Listener resilience override:
   - Default: `1800000` (30 minutes) if not set.
   - Set to `0` to disable auto recycle.
   - On recycle, `openzca` exits with code `75` so external supervisors (like OpenClaw Gateway) can auto-restart it.
+- `OPENZCA_LISTEN_RECYCLE_SYNC_WAIT_MS`: how long that recycle waits for a running history preview (default 20 minutes) before it stops it.
 - `OPENZCA_LISTEN_HEARTBEAT_MS`: heartbeat interval for `listen --supervised --raw` lifecycle events.
   - Default: `30000` (30 seconds).
   - Set to `0` to disable heartbeat events.
@@ -454,7 +455,7 @@ Listener resilience override:
   - Set to `0` to disable IPC.
   - The socket (`profiles/<profile>/listen.sock`, mode `0600`) speaks protocol 2: `hello` (capabilities), `upload`
     (with an optional caption), `upload_attachment` and `old_messages` sessions (history pages for `msg recent`,
-    `msg since` and `db sync`). Older listeners only answer `upload`.
+    `msg since` and `db sync`) and `history_sync` sessions (history preview of `zca serve`). Older listeners only answer `upload`.
 - `OPENZCA_LISTEN_OWNER_WAIT_MS`: how long `listen` waits when `zca serve` holds the profile's WebSocket for a short
   operation (a transient owner lock), instead of failing at once.
   - Default: `60000`. A permanent owner (another `listen`) still fails immediately.

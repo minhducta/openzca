@@ -1,6 +1,7 @@
 import type { Listener, SyncControlEvent } from "../apis/listen.js";
 import type { ContextSession } from "../context.js";
 import { ZaloApiError } from "../Errors/ZaloApiError.js";
+import { setImmediate as yieldToEvents } from "node:timers/promises";
 import { encodeBase64, randomAlphanumeric, request } from "../utils.js";
 import { shortId, type SyncDebugLogger } from "./debug.js";
 import type { ZProto, ZProtoKeyPair } from "./zproto.js";
@@ -144,20 +145,22 @@ export type SyncBatchFile = {
  * @returns the plaintext of every chunk (still zstd compressed), metadata first
  * @throws {ZaloApiError} When a chunk cannot be decrypted
  */
-export function decryptSyncBatches(
+export async function decryptSyncBatches(
     zproto: ZProto,
     identityKey: ZProtoKeyPair,
     ephemeralPrivateKey: Uint8Array,
     batches: SyncBatchFile[],
     debug?: SyncDebugLogger,
-): Uint8Array[] {
+): Promise<Uint8Array[]> {
     const plaintexts: Uint8Array[] = [];
     let sessionRecord: Uint8Array | null = null;
 
-    const step = (batch: SyncBatchFile, run: (chunk: Uint8Array) => Uint8Array | null) => {
+    const step = async (batch: SyncBatchFile, run: (chunk: Uint8Array) => Uint8Array | null) => {
         const chunks = splitChunks(batch.file);
         let bytes = 0;
-        chunks.forEach((chunk, i) => {
+        for (const [i, chunk] of chunks.entries()) {
+            // openzca: decrypting blocks, and live messages share this thread
+            await yieldToEvents();
             let plaintext: Uint8Array | null;
             try {
                 plaintext = run(chunk);
@@ -176,13 +179,13 @@ export function decryptSyncBatches(
                 plaintexts.push(plaintext);
                 bytes += plaintext.length;
             }
-        });
+        }
         debug?.("decrypted batch", { idx: batch.idx, batchType: batch.batchType, chunks: chunks.length, bytes });
     };
 
     for (const batch of batches) {
         if (batch.batchType != BatchType.MetadataEmbedded) continue;
-        step(batch, (chunk) => {
+        await step(batch, (chunk) => {
             const decrypted = zproto.decryptMetadata(chunk, identityKey, ephemeralPrivateKey);
             sessionRecord = decrypted.sessionRecord;
             return decrypted.plaintext.length > 0 ? decrypted.plaintext : null;
@@ -195,7 +198,7 @@ export function decryptSyncBatches(
             debug?.("unknown batch type, decrypted as messages", { idx: batch.idx, batchType: batch.batchType });
         if (!sessionRecord) throw new ZaloApiError("The phone did not send the keys to decrypt the sync data");
         const record: Uint8Array = sessionRecord;
-        step(batch, (chunk) => zproto.decryptMessage(chunk, record).plaintext);
+        await step(batch, (chunk) => zproto.decryptMessage(chunk, record).plaintext);
     }
 
     return plaintexts;
@@ -362,6 +365,8 @@ export async function runSyncSession(
     const errors: SyncSessionError[] = [];
     const usable = ordered.filter((batch) => {
         if (batch.err == 0 && batch.msgUrl) return true;
+        // openzca: a failed piece that names no conversation is reported too, with an empty partition
+        if (!batch.scopes?.length) errors.push({ partition: "", code: batch.err });
         for (const scope of batch.scopes ?? []) errors.push({ partition: scope.partition, code: batch.err });
         return false;
     });
@@ -385,11 +390,15 @@ export async function runSyncSession(
         }),
     );
 
-    const plaintexts = decryptSyncBatches(zproto, identityKey, ephemeralKey.privateKey, files, log);
+    const plaintexts = await decryptSyncBatches(zproto, identityKey, ephemeralKey.privateKey, files, log);
 
-    let chunks: Uint8Array[];
+    const chunks: Uint8Array[] = [];
     try {
-        chunks = await Promise.all(plaintexts.map((plaintext) => zstdDecompress(plaintext)));
+        // openzca: one at a time, `zstdDecompress` blocks
+        for (const plaintext of plaintexts) {
+            await yieldToEvents();
+            chunks.push(await zstdDecompress(plaintext));
+        }
     } catch (error) {
         log("decompress failed", { error: errorMessage(error) });
         throw error;

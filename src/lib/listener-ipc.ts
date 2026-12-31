@@ -4,6 +4,7 @@ import net from "node:net";
 import path from "node:path";
 
 import { ThreadType, type API } from "zca-js";
+import { HistorySyncHost } from "./history-sync/host.js";
 import { ensureProfile, getProfileDir } from "./store.js";
 import { writeDebugLine } from "./debug-log.js";
 import {
@@ -43,6 +44,8 @@ export type ListenerOwnerLockHandle = {
 
 export type ListenerIpcServerHandle = {
   socketPath: string;
+  /** The history sync of this listener, if one runs. */
+  historySync: HistorySyncHost;
   close: () => Promise<void>;
 };
 
@@ -51,12 +54,13 @@ export type ListenerLike = Pick<API["listener"], "on" | "off" | "start" | "stop"
 
 /**
  * listen.sock protocol. One JSON line per request. `hello`, `upload` and `upload_attachment` get one
- * response line and the connection closes; `old_messages` keeps the connection open as a session.
+ * response line and the connection closes; `old_messages` and `history_sync` keep the connection open as a
+ * session. A `history_sync` runs as long as its connection: see history-sync/host.ts for its lines.
  * Protocol 1 (openzca <= 0.1.60) only knew `upload` and answers anything else with
  * "Unsupported IPC request kind.".
  */
 export const LISTENER_IPC_PROTOCOL = 2;
-export const LISTENER_IPC_CAPABILITIES = ["upload", "upload_attachment", "old_messages"] as const;
+export const LISTENER_IPC_CAPABILITIES = ["upload", "upload_attachment", "old_messages", "history_sync"] as const;
 export type ListenerIpcCapability = (typeof LISTENER_IPC_CAPABILITIES)[number];
 
 export type UploadIpcRequest = {
@@ -85,11 +89,21 @@ export type UploadAttachmentIpcRequest = {
 
 export type OldMessagesIpcRequest = { kind: "old_messages"; requestId: string; profile: string };
 
+export type HistorySyncIpcRequest = {
+  kind: "history_sync";
+  requestId: string;
+  profile: string;
+  fromMs: number;
+  hashKey: string;
+  threadIds: string[];
+};
+
 export type ListenerIpcRequest =
   | UploadIpcRequest
   | HelloIpcRequest
   | UploadAttachmentIpcRequest
-  | OldMessagesIpcRequest;
+  | OldMessagesIpcRequest
+  | HistorySyncIpcRequest;
 
 export type ListenerIpcResponse =
   | UploadIpcResponse
@@ -300,11 +314,13 @@ export async function startListenerIpcServer(
     parsePositiveIntFromEnv("OPENZCA_UPLOAD_TIMEOUT_MS", 120_000),
   );
 
+  const historySync = new HistorySyncHost(api);
+
   const server = net.createServer((socket) => {
     socket.setEncoding("utf8");
     let buffer = "";
     let done = false;
-    // Set when the connection is an old_messages session: later lines are page requests.
+    // Set when the connection is an old_messages or history_sync session: later lines belong to it.
     let session: { requestId: string; onLine: (line: string) => void; close: () => void } | null = null;
 
     const sendLine = (value: unknown) => {
@@ -495,6 +511,12 @@ export async function startListenerIpcServer(
       sendLine({ kind: "old_messages_ready", requestId: parsed.requestId, ok: true });
     };
 
+    const openHistorySyncSession = (parsed: HistorySyncIpcRequest) => {
+      const { requestId, fromMs, hashKey, threadIds } = parsed;
+      const stop = historySync.open(socket, requestId, { fromMs, hashKey, threadIds });
+      session = { requestId, onLine: stop, close: stop };
+    };
+
     const handleRequest = async (line: string) => {
       if (done) return;
       let parsed: ListenerIpcRequest;
@@ -534,6 +556,9 @@ export async function startListenerIpcServer(
         case "old_messages":
           openOldMessagesSession(parsed);
           return;
+        case "history_sync":
+          openHistorySyncSession(parsed);
+          return;
       }
     };
 
@@ -569,7 +594,7 @@ export async function startListenerIpcServer(
     socket.on("close", () => {
       if (session) {
         session.close();
-        writeDebugLine("listen.ipc.old_messages.close", { profile, sessionId, requestId: session.requestId }, command);
+        writeDebugLine("listen.ipc.session.close", { profile, sessionId, requestId: session.requestId }, command);
         session = null;
       }
     });
@@ -624,9 +649,12 @@ export async function startListenerIpcServer(
   let closed = false;
   return {
     socketPath,
+    historySync,
     close: async () => {
       if (closed) return;
       closed = true;
+      // First, while the WebSocket is still open: the phone has to be told.
+      await historySync.stop("listener_gone");
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
       });

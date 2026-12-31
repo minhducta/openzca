@@ -28,6 +28,7 @@ Each is marked `openzca:` in the source, except the type casts.
 | `src/zalo.ts`, `src/context.ts` | `apiType` and `apiVersion` are required, no defaults | Same; openzca passes both (`src/lib/zalo-api-version.ts`) |
 | `src/apis/listen.ts` | Command 551 is not handled, only counted in `ignored551Count` | New in 2.4.0 and unexplained; 2.2.0 ignored it |
 | `src/sync/zproto.ts` | `newnoargs` throws; `globalThis`, `global` and `require` give frozen objects with the random functions only; the module's SHA-256 is in `info` and always logged on stderr | Zalo's module is downloaded at run time and runs in the process that holds the session |
+| `src/sync/session.ts` | Decrypting and decompressing give the event loop its turn after each chunk; a failed piece that names no conversation is reported with an empty partition | The sync runs in `listen`, next to live messages; a hole must not go unnoticed |
 | `src/sync/debug.ts` | Logs go to stderr | The stdout of `listen --raw` is data |
 | `src/apis/{changeAccountAvatar,changeGroupAvatar,sendMessage,uploadAttachment,uploadProductPhoto}.ts` | Types only (`BodyInit`) | openzca's newer TypeScript and `@types/node` |
 | `ambient.d.ts` | Added, types only | Names upstream takes from `@types/bun` |
