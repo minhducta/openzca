@@ -92,7 +92,7 @@ export function createTrialB(deps: TrialBDeps) {
   const kept = {
     step: (deps.loginKind === "none" ? "B4" : "B1") as StepB,
     fallback: (deps.loginKind === "none" ? "no_box" : null) as Fallback | null,
-    kind: (deps.loginKind === "none" ? "K3" : deps.loginKind) as QrKindId,
+    kind: (deps.loginKind === "none" ? FALLBACK_KIND : deps.loginKind) as QrKindId,
     done: new Set<StepB>(),
     scans: Object.fromEntries(B_STEPS.map((s) => [s, 0])) as Record<StepB, number>,
     syncs: Object.fromEntries(B_STEPS.map((s) => [s, 0])) as Record<StepB, number>,
@@ -134,6 +134,7 @@ export function createTrialB(deps: TrialBDeps) {
   let idleTimer: NodeJS.Timeout | undefined;
 
   const v2Silent = () => kept.silentSyncs >= SILENT_ATTEMPTS && Object.keys(kept.fetched).length === 0;
+  const loginStuck = () => kept.kind === FALLBACK_KIND && kept.failedLogins >= FAILED_LOGINS;
   const mainStep = () => mainStepOf(kept.fallback);
   const plan = () => planOf(kept.fallback);
 
@@ -235,7 +236,7 @@ export function createTrialB(deps: TrialBDeps) {
     if ((step === "B2" || step === "B3") && session && !session.stats.ended) throw new ActionRefused("not_now");
     if (kept.scans[step] >= MAX_SCANS_PER_STEP) throw new ActionRefused("too_many_scans");
     const typed = accountName;
-    startJob("logout", async (mine) => {
+    startJob(session ? "logout" : "decoder", async (mine) => {
       const { signal } = mine.abort;
       await closeSession();
       if (signal.aborted) return;
@@ -303,6 +304,7 @@ export function createTrialB(deps: TrialBDeps) {
         if (opened.outcome === "failed") cannotLogIn(false);
         return;
       }
+      if (kind === FALLBACK_KIND) kept.failedLogins = 0;
       session = opened.session;
       memory = { history: null, live: [], recalled: new Set(), shown: null };
       listenLive(session, memory);
@@ -341,8 +343,9 @@ export function createTrialB(deps: TrialBDeps) {
 
   /** The newer login stops for this account: go on with the one of openzca, and without the box. */
   function cannotLogIn(forSure: boolean) {
-    kept.failedLogins++;
-    if (kept.kind === FALLBACK_KIND || (!forSure && kept.failedLogins < FAILED_LOGINS)) return;
+    kept.failedLogins = forSure ? FAILED_LOGINS : kept.failedLogins + 1;
+    // Nothing is left to change to: the page says so (`loginStuck`), the user tries again or moves on.
+    if (kept.kind === FALLBACK_KIND || kept.failedLogins < FAILED_LOGINS) return;
     kept.kind = FALLBACK_KIND;
     kept.failedLogins = 0;
     if (kept.fallback) record("fallback", { reason: "cannot_log_in", login_kind: kept.kind });
@@ -664,6 +667,8 @@ export function createTrialB(deps: TrialBDeps) {
       lastLogout,
       keyMissing,
       problem,
+      /** The last kind there is cannot log in either. */
+      loginStuck: loginStuck(),
       v2Silent: v2Silent(),
       fetched: kept.fetched[step] ?? null,
       hasHistory: Boolean(memory?.history),

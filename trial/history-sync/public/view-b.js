@@ -10,6 +10,14 @@ export const STEP_NAMES_B = {
   B5: "Kết thúc",
 };
 
+/** Part A left no box to tick: nothing on the page may speak of one as if it were there. */
+const noBox = (state) => state.fallback === "no_box";
+const stepName = (state, step) => (step === "B4" && noBox(state) ? "Đồng bộ tin nhắn cũ" : STEP_NAMES_B[step]);
+
+/** Without any history the steps in between have nothing to look at, and leaving B4 ends the trial. */
+const leadsToEnd = (state) => state.step === "B4" && state.fallback !== null && !state.fetched;
+const skipLabel = (state) => (leadsToEnd(state) ? "Bỏ qua, sang bước kết thúc" : "Bỏ qua bước này");
+
 export const SYNC_ERRORS = {
   refused: "Zalo từ chối yêu cầu đồng bộ.",
   no_answer: "Điện thoại không trả lời. Hãy mở Zalo trên điện thoại, kiểm tra mạng, rồi thử lại.",
@@ -47,14 +55,14 @@ const radios = (name, choices, ui) =>
 
 const doNotDisturb = "Mở sẵn Zalo trên điện thoại, cắm sạc nếu được, và không dùng Zalo trong lúc đồng bộ.";
 
-const troubles = () =>
+const troubles = (state) =>
   h(
     "details",
     null,
     h("summary", null, "Gặp trục trặc?"),
     bullets(
       [b("Mã hết hạn: "), "bấm “Lấy mã mới”. Mỗi mã dùng được khoảng 100 giây."],
-      [b("Quên chọn ô, hoặc chọn nhầm: "), "quét lại bằng mã mới; phiên cũ được đăng xuất trước."],
+      !noBox(state) && [b("Quên chọn ô, hoặc chọn nhầm: "), "quét lại bằng mã mới; phiên cũ được đăng xuất trước."],
       [b("Lỡ từ chối đồng bộ: "), "bấm “Đồng bộ lại”, điện thoại sẽ hỏi lần nữa."],
       [b("Điện thoại mất mạng: "), "nối mạng lại, mở Zalo, rồi bấm “Đồng bộ lại”."],
       [b("Tải lại hoặc lỡ đóng trang: "), "mở lại trên cùng trình duyệt, việc đang chạy không bị mất."],
@@ -79,7 +87,8 @@ function setupView(ui) {
 }
 
 /** Everything that runs by itself. */
-function working(job, step) {
+function working(state) {
+  const { job } = state;
   if (job.phoneAsks) {
     return [
       note("warn", b("Điện thoại đang hỏi. "), "Hãy mở Zalo trên điện thoại và bấm ", b("Đồng ý"), " để đồng bộ, trong vòng 2 phút."),
@@ -93,8 +102,8 @@ function working(job, step) {
           note("warn", b("Zalo yêu cầu quét thêm một lần. "), "Mã đã đổi: hãy quét mã mới dưới đây bằng cùng điện thoại."),
         job.image && h("img.qr", { src: job.image, alt: "Mã QR đăng nhập Zalo", width: 264, height: 264 }),
         h("p.waiting", null, `Mã còn dùng được ${job.secondsLeft ?? 0} giây.`),
-        scanSteps(step),
-        troubles(),
+        scanSteps(state),
+        troubles(state),
       ];
     case "scanned":
       return [
@@ -104,7 +113,7 @@ function working(job, step) {
           job.avatar && h("img", { src: job.avatar, alt: "", width: 48, height: 48 }),
           h("p", null, "Đã quét bằng tài khoản ", b(job.name ?? ""), ". Nếu không phải tài khoản thử, hãy bấm Từ chối ngay."),
         ),
-        note("warn", boxAdvice(step), " Sau đó bấm ", b("Đồng ý"), " đăng nhập."),
+        note("warn", boxAdvice(state), " Sau đó bấm ", b("Đồng ý"), " đăng nhập."),
       ];
     case "waiting":
       return [
@@ -118,6 +127,8 @@ function working(job, step) {
         h("p", null, doNotDisturb),
         h("p.hint", null, "Trong lúc giải mã, trang có thể phản hồi chậm, kể cả nút Dừng."),
       ];
+    case "key":
+      return [h("p.waiting", null, noBox(state) ? KEY_WAIT_NO_BOX : PHASES.key)];
     default:
       return [h("p.waiting", null, PHASES[job.phase]), job.phase === "listing" && h("p", null, doNotDisturb)];
   }
@@ -134,17 +145,21 @@ export const PHASES = {
   logout: "Đang đăng xuất phiên cũ…",
 };
 
-function boxAdvice(step) {
+const KEY_WAIT_NO_BOX = "Đã đăng nhập. Trang đợi tối đa 30 giây rồi mới hỏi điện thoại; lúc này chưa cần bấm gì.";
+
+function boxAdvice(state) {
+  const { step } = state;
+  if (noBox(state)) return "Kiểu mã này thường không hiện ô đồng bộ. Nếu điện thoại vẫn hiện, hãy bỏ chọn ô đó.";
   if (step === "B1") return ["Trên điện thoại, ", b("chọn ô “Đồng bộ tin nhắn sang thiết bị này”"), "."];
   if (step === "B4") return ["Trên điện thoại, ", b("bỏ chọn ô đồng bộ"), " nếu có."];
   return "Trên điện thoại, chọn ô đồng bộ nếu có.";
 }
 
-const scanSteps = (step) =>
+const scanSteps = (state) =>
   list(
     "Mở Zalo trên điện thoại bằng tài khoản thử.",
     "Quét mã trên trang này.",
-    boxAdvice(step),
+    boxAdvice(state),
     ["Bấm ", b("Đồng ý"), " đăng nhập."],
   );
 
@@ -183,32 +198,58 @@ export function problemNote(problem) {
   if (problem.outcome === "failed") {
     return note("bad", b("Lần quét bị lỗi. "), "Nếu điện thoại còn hỏi, hãy bấm Từ chối. Kiểm tra mạng của điện thoại rồi lấy mã mới.");
   }
+  if (problem.outcome === "wrong_account") {
+    return note(
+      "bad",
+      h("p", null, b("Không đúng tài khoản thử. "), "Hãy bấm ", b("Từ chối"), " trên điện thoại."),
+      problem.name && h("p", null, "Zalo báo tài khoản vừa quét là: ", b(problem.name), "."),
+      h("p", null, "Trên điện thoại, chuyển sang tài khoản thử rồi lấy mã mới. Nếu tên đã nhập bị sai, bấm “Dừng và đăng xuất” rồi “Làm tiếp” để nhập lại."),
+      h("p", null, checkDevices("Nếu lỡ bấm đồng ý:")),
+    );
+  }
   return OUTCOMES[problem.outcome]({ logout: problem.logout, name: problem.name });
 }
 
 const FALLBACK_TEXTS = {
-  no_box: "Ở phần trước không kiểu mã nào hiện ô đồng bộ, nên bước “Đồng bộ có chọn ô” được bỏ qua.",
+  no_box: "Trang dùng kiểu mã như openzca hiện nay. Ở phần trước, kiểu mã này không hiện ô đồng bộ, nên anh/chị không cần chọn ô nào.",
   cannot_log_in: "Kiểu mã mới không đăng nhập được với tài khoản này, nên trang chuyển sang kiểu mã hiện nay và đồng bộ không chọn ô.",
   b1_failed: "Đồng bộ có chọn ô chưa lấy được tin, nên trang thử cách không chọn ô.",
 };
+
+/** Failures that say something about the login itself, not about what the user did. */
+const LOGIN_FAILURES = ["not_testable", "failed", "login_failed"];
+
+const stuckNote = (state) =>
+  note(
+    "bad",
+    h("p", null, b("Kiểu mã này không đăng nhập được, và trang không còn kiểu mã nào khác để thử. ")),
+    h(
+      "p",
+      null,
+      state.scansLeft > 0 && "Anh/chị có thể lấy mã mới để thử lại. ",
+      `Nếu không muốn thử nữa, hãy bấm “${skipLabel(state)}” và báo cho đội; kết quả này cũng có ích.`,
+    ),
+  );
 
 function loginPanel(state, ui) {
   const { step } = state;
   const again =
     (state.listenerEnded && "Zalo đã ngắt phiên này, có thể vì tài khoản vừa mở Zalo Web ở nơi khác. Hãy đóng Zalo Web rồi đăng nhập lại.") ||
     ((step === "B2" || step === "B3") && "Phiên trước đã đăng xuất. Hãy đăng nhập lại để làm tiếp bước này.");
+  const stuck = state.loginStuck && LOGIN_FAILURES.includes(state.problem?.outcome);
   return [
     step === "B4" && state.fallback && note("info", FALLBACK_TEXTS[state.fallback]),
     state.problem && problemNote(state.problem),
+    stuck && stuckNote(state),
     again && note("info", again),
-    !state.problem && scanSteps(step),
+    !state.problem && scanSteps(state),
     !state.problem && step !== "B4" && h("p", null, doNotDisturb),
-    step === "B4" && !state.problem && h("p", null, "Lần này điện thoại sẽ hỏi có đồng bộ không. Hãy bấm Đồng ý. ", doNotDisturb),
+    step === "B4" && !state.problem && h("p", null, noBox(state) ? "Đăng nhập xong, điện thoại" : "Lần này điện thoại", " sẽ hỏi có đồng bộ không. Hãy bấm Đồng ý. ", doNotDisturb),
     state.scansLeft > 0
       ? button(state.problem ? "Lấy mã mới" : state.loggedIn ? "Đăng xuất và lấy mã mới" : "Lấy mã QR", "start", { disabled: ui.busy })
-      : note("warn", "Đã quét quá nhiều lần ở bước này. Hãy bấm “Bỏ qua bước này” và báo cho đội."),
-    minor("Bỏ qua bước này", "skip", { disabled: ui.busy }),
-    troubles(),
+      : note("warn", `Đã quét quá nhiều lần ở bước này. Hãy bấm “${skipLabel(state)}” và báo cho đội.`),
+    minor(skipLabel(state), "skip", { disabled: ui.busy }),
+    troubles(state),
   ];
 }
 
@@ -222,13 +263,13 @@ function syncFailed(state, ui) {
       button("Sang bước kết thúc", "next", { disabled: ui.busy }),
     ];
   }
-  const leave = state.step === "B1" ? "Chuyển sang cách không chọn ô" : "Bỏ qua, làm tiếp";
+  const leave = state.step === "B1" ? "Chuyển sang cách không chọn ô" : leadsToEnd(state) ? skipLabel(state) : "Bỏ qua, làm tiếp";
   return [
     problemNote(state.problem),
     state.syncsLeft > 0
       ? [button("Đồng bộ lại", "resync", { disabled: ui.busy }), minor(leave, "next", { disabled: ui.busy })]
       : button(leave, "next", { disabled: ui.busy }),
-    troubles(),
+    troubles(state),
   ];
 }
 
@@ -331,7 +372,7 @@ function endStep(state, ui) {
   if (!state.loggedOut) {
     const missing = state.steps.filter((s) => !s.done && s.id !== "B5");
     return [
-      missing.length > 0 && note("info", "Chưa có kết quả: ", missing.map((s) => STEP_NAMES_B[s.id]).join(", "), "."),
+      missing.length > 0 && note("info", "Chưa có kết quả: ", missing.map((s) => stepName(state, s.id)).join(", "), "."),
       h("p", null, "Trang sẽ đăng xuất khỏi tài khoản thử và xoá mọi tin nhắn khỏi bộ nhớ."),
       button("Đăng xuất", "logout", { disabled: ui.busy }),
     ];
@@ -390,7 +431,7 @@ function stepsList(state, ui) {
           h(
             "button",
             { type: "button", action: "goto", step: s.id, disabled: locked, "aria-current": current ? "step" : null },
-            STEP_NAMES_B[s.id],
+            stepName(state, s.id),
             s.done && h("span.tick", null, " ✓"),
           ),
         );
@@ -403,6 +444,6 @@ export function renderPartB(state, ui, error) {
   let body;
   if (state.stopped) body = stoppedView(state, ui);
   else if (state.step === "setup") body = setupView(ui);
-  else body = [h("h2", null, STEP_NAMES_B[state.step]), state.job ? working(state.job, state.step) : VIEWS[state.step](state, ui)];
+  else body = [h("h2", null, stepName(state, state.step)), state.job ? working(state) : VIEWS[state.step](state, ui)];
   return h("div.layout", null, stepsList(state, ui), h("main", null, error, body, !state.stopped && !state.finished && stopBar(ui)));
 }

@@ -31,7 +31,7 @@ docker compose -p <project> --env-file <file> down -v
 | `HUB_CHANNEL_NAMES` | yes | JSON array with the display names of every personal channel of the hub. `[]` only if there is none. Keep it out of git |
 | `CLIENT_IP_HEADER` | no | Header with the visitor's address, for the rate limits. The reverse proxy must **overwrite** it. Without it all visitors share one limit |
 | `TRIAL_PART` | no | `A` (default) or `B` |
-| `PART_B_LOGIN` | part B | What part A found: the first kind that showed the box (`K1`…`K4`), or `none` when no kind did |
+| `PART_B_LOGIN` | part B | What part A found: the first kind that showed the box (`K1`…`K4`), or `none` when there is no such kind to log in with (none showed it, or those that might could not be tested): part B then logs in with K1 |
 | `HUB_UID_HASHES` | part B | Salted hashes of the account ids of every personal channel of the hub, see below |
 
 `HUB_UID_HASHES` is `{"salt":"<at least 32 hex digits>","hashes":["<hex>", …]}` with `hash = sha256(salt + ":" + id)`. This makes it from ids on stdin, one per line, and prints no id:
@@ -71,7 +71,13 @@ docker logs <gate>                                        # host names the harne
 | B4 | Log out, log in **without** the box, sync without the key |
 | B5 | Log out; is the session gone from the phone's list? |
 
-Without a box to tick (`PART_B_LOGIN=none`), when the kind cannot log in (K1 is used then), or when B1 fetched nothing, the order is B4, B2, B3, B5.
+The order is B4, B2, B3, B5 in three cases:
+
+- `PART_B_LOGIN=none`: no box to tick. K1 from the first scan; no other kind is tried.
+- The kind cannot log in: it stopped at the trusted-device flow, or failed twice. K1 is used from then on.
+- B1 fetched nothing.
+
+When K1 cannot log in either, the page says that no other kind is left. The user can try again, up to 6 scans per step, or go on; from B4 without a history that leads to B5.
 
 Messages, names, ids and the session are in memory only: a message is reduced to ids, time, type and a keyed hash as soon as it is decoded. "Dừng", 30 idle minutes and `docker compose stop` log out and drop all of it; the step and the counts stay, except after a restart. **A killed container cannot log out:** remove the session on the phone then.
 

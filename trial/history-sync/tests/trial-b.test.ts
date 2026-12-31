@@ -227,14 +227,19 @@ describe("fallbacks", () => {
     return finish(t);
   }
 
-  test("no kind showed the box: B4 replaces B1", async () => {
+  test("no box to tick: K1 from the first scan, B4 replaces B1", async () => {
     const t = await setup({ loginKind: "none" });
     t.begin();
-    assert.deepEqual([t.view().step, t.view().fallback], ["B4", "no_box"]);
+    assert.deepEqual([t.view().step, t.view().fallback, t.view().kind], ["B4", "no_box", "K1"]);
     await t.login();
-    assert.deepEqual([t.of("scan")[0]!.kind, t.of("sync")[0]!.with_key], ["K3", false]);
+    assert.deepEqual([t.of("scan").map((l) => l.kind), t.of("sync")[0]!.with_key], [["K1"], false]);
+    // What went out, not only what was recorded. login-parity.test.ts compares K1 with zca-js 2.2.0 in full.
+    const generate = t.stub.requests.filter((r) => r.url.endsWith("/qr/generate"));
+    assert.deepEqual(generate.map((r) => new URLSearchParams(r.body).get("continue")), ["https://zalo.me/pc"]);
+    assert.ok(t.stub.paths().some((p) => p.endsWith("/verify-client")));
     const verdict = await restOfFallback(t);
     assert.deepEqual([verdict.overall, verdict.with_box, verdict.without_box], ["pass", false, true]);
+    assert.deepEqual([t.of("scan").length, t.of("fallback").length], [1, 0]);
   });
 
   test("K3 stops at the trusted-device flow: K1 logs in, without the box", async () => {
@@ -249,13 +254,39 @@ describe("fallbacks", () => {
     assert.equal((await restOfFallback(t)).overall, "pass");
   });
 
-  test("no box and K3 cannot log in: both", async () => {
+  test("no box, and K1 stops at the trusted-device flow: told at once, a retry can still work", async () => {
     const t = await setup({ loginKind: "none" });
     t.begin();
     t.stub.phone.askSecondScan({ new_qr_supported: true });
-    assert.deepEqual([(await t.act({ type: "start" })).kind, t.view().step], ["K1", "B4"]);
-    await t.login();
+    let view = await t.act({ type: "start" });
+    assert.deepEqual([view.step, view.kind, view.loginStuck], ["B4", "K1", true]);
+    view = await t.login();
+    assert.deepEqual([view.loginStuck, view.problem, view.fetched?.messages], [false, null, 160]);
     assert.equal((await restOfFallback(t)).overall, "pass");
+    assert.ok(t.of("scan").every((l) => l.kind === "K1"));
+  });
+
+  test("no box, and K1 keeps failing: told after two, tries are limited, the way out is the end", async () => {
+    const t = await setup({ loginKind: "none", fails: "login" });
+    t.begin();
+    assert.equal((await t.login()).loginStuck, false);
+    for (let i = 1; i < MAX_SCANS_PER_STEP; i++) {
+      const view = await t.login();
+      assert.deepEqual([view.step, view.kind, view.loginStuck, view.scansLeft], ["B4", "K1", true, MAX_SCANS_PER_STEP - 1 - i]);
+    }
+    refuses(() => t.trial.act({ type: "start" }), "too_many_scans");
+    assert.equal((await t.act({ type: "skip" })).step, "B5");
+    assert.equal((await finish(t)).overall, "inconclusive");
+  });
+
+  test("B1 failed, then K3 cannot log in for B4: K1, and the first reason stays", async () => {
+    const t = await setup();
+    t.begin();
+    await t.act({ type: "skip" });
+    t.stub.phone.askSecondScan({ new_qr_supported: true });
+    const view = await t.act({ type: "start" });
+    assert.deepEqual([view.step, view.kind, view.fallback, view.loginStuck], ["B4", "K1", "b1_failed", false]);
+    assert.deepEqual(t.of("fallback").map((l) => l.reason), ["b1_failed", "cannot_log_in"]);
   });
 
   test("K3 fails twice after the confirm: K1 as well", async () => {

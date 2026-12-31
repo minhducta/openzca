@@ -86,6 +86,53 @@ describe("one main button at a time", () => {
   }
 });
 
+describe("the order without a box to tick (PART_B_LOGIN=none)", () => {
+  const noBox = { fallback: "no_box", kind: "K1", step: "B4", steps: ["B4", "B2", "B3", "B5"].map((id) => ({ id, done: false })) } as Partial<TrialBView>;
+  const skip = (state: Partial<TrialBView>) =>
+    all(show({ ...noBox, ...state })).filter((n) => ["skip", "next"].includes(n.props.action as string)).map(text);
+
+  test("no screen promises a box, a step or a second login it does not have", () => {
+    const phases = ["decoder", "preparing", "qr", "scanned", "opening", "key", "listing", "waiting", "fetching", "resolving", "comparing"];
+    const screens: Partial<TrialBView>[] = [
+      { step: "setup", accountName: null },
+      ...(["B4", "B2", "B3", "B5"] as const).flatMap((step) => [
+        { step },
+        { ...live, step },
+        { ...live, step, fetched: { conversations: 1, messages: 1 }, steps: noBox.steps!.map((s) => ({ ...s, done: true })) },
+        { step, listenerEnded: true },
+        { step, problem: scan("wrong_account") },
+        { step, problem: scan("failed"), loginStuck: true },
+        { step, problem: scan("not_testable"), loginStuck: true, scansLeft: 0 },
+        { ...live, step, problem: sync("rejected") },
+        ...phases.map((phase) => ({ step, job: job({ phase, name: "A" }) })),
+      ]),
+      { step: "B5", loggedOut: true },
+      { step: "B5", finished: true },
+      { stopped: "user" },
+    ];
+    for (const state of screens) {
+      const words = text(show({ ...noBox, ...state }));
+      assert.doesNotMatch(words, /Quên chọn ô|không chọn ô|có chọn ô|Lần này|Hãy chọn ô|chọn ô “|“Chuẩn bị”|kiểu mã mới/i, JSON.stringify(state));
+    }
+  });
+
+  test("the user learns that there is no box, and what to do should one appear", () => {
+    assert.match(text(show(noBox)), /kiểu mã này không hiện ô đồng bộ/);
+    assert.match(text(show({ ...noBox, job: job({ phase: "scanned", name: "A" }) })), /Nếu điện thoại vẫn hiện, hãy bỏ chọn ô đó.*Đồng ý/);
+  });
+
+  test("K1 keeps failing: try again or go to the end", () => {
+    const stuck = { ...noBox, problem: scan("login_failed", "ok"), loginStuck: true };
+    assert.match(text(show(stuck)), /không còn kiểu mã nào khác.*lấy mã mới để thử lại.*sang bước kết thúc/);
+    assert.deepEqual([main(stuck).map(text), skip(stuck)], [["Lấy mã mới"], ["Bỏ qua, sang bước kết thúc"]]);
+    const over = { ...stuck, scansLeft: 0 };
+    assert.doesNotMatch(text(show(over)), /để thử lại/);
+    assert.deepEqual([main(over), skip(over)], [[], ["Bỏ qua, sang bước kết thúc"]]);
+    // Someone pressing Từ chối is no failure of the kind.
+    assert.doesNotMatch(text(show({ ...stuck, problem: scan("declined") })), /không còn kiểu mã nào khác/);
+  });
+});
+
 describe("what the user is told", () => {
   test("tick the box in B1, not in B4, and agree instead of declining", () => {
     assert.match(text(show({ job: job({ phase: "scanned", name: "A" }) })), /chọn ô “Đồng bộ tin nhắn.*Đồng ý/);
