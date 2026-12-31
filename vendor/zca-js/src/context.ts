@@ -160,11 +160,11 @@ export type Options = {
     logging: boolean;
 
     /**
-     * Zalo API type. Automatically detected from Zalo Web at login when omitted.
+     * Zalo API type. Required (openzca: never detected).
      */
     apiType: number;
     /**
-     * Zalo API version. Automatically detected from Zalo Web at login when omitted.
+     * Zalo API version. Required (openzca: never detected).
      */
     apiVersion: number;
 
@@ -201,11 +201,7 @@ export type AppContextExtended = {
 
 export type ContextBase = Partial<AppContextBase> & AppContextExtended;
 
-// Fallback values, used when the API type/version cannot be detected from Zalo Web
-export const DEFAULT_API_TYPE = 30;
-export const DEFAULT_API_VERSION = 695;
-
-export const createContext = (apiType = DEFAULT_API_TYPE, apiVersion = DEFAULT_API_VERSION) =>
+export const createContext = (apiType: number, apiVersion: number) =>
     ({
         API_TYPE: apiType,
         API_VERSION: apiVersion,

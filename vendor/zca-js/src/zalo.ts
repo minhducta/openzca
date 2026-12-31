@@ -2,8 +2,6 @@ import { loginQR, LoginQRCallbackEventType, type LoginQRCallback } from "./apis/
 import { getServerInfo, login } from "./apis/login.js";
 import {
     createContext,
-    DEFAULT_API_TYPE,
-    DEFAULT_API_VERSION,
     isContextSession,
     type ContextBase,
     type Options,
@@ -14,7 +12,6 @@ import toughCookie from "tough-cookie";
 
 import { ZaloApiError } from "./Errors/ZaloApiError.js";
 import { checkUpdate } from "./update.js";
-import { fetchApiVersion } from "./apiVersion.js";
 import { API } from "./apis.js";
 
 export type Cookie = {
@@ -79,8 +76,20 @@ export class Zalo {
         }
     }
 
+    /**
+     * openzca: both values are required. Upstream detects a missing one by loading chat.zalo.me with the
+     * session cookie at every login; that code is removed.
+     */
+    private createPinnedContext() {
+        const { apiType, apiVersion } = this.options;
+        const isValid = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+        if (!isValid(apiType) || !isValid(apiVersion))
+            throw new ZaloApiError("Both `apiType` and `apiVersion` must be given as positive integers");
+        return createContext(apiType, apiVersion);
+    }
+
     public async login(credentials: Credentials) {
-        const ctx = createContext(this.options.apiType, this.options.apiVersion);
+        const ctx = this.createPinnedContext();
         Object.assign(ctx.options, this.options);
 
         return this.loginCookie(ctx, credentials);
@@ -95,27 +104,6 @@ export class Zalo {
         ctx.cookie = this.parseCookies(credentials.cookie);
         ctx.userAgent = credentials.userAgent;
         ctx.language = credentials.language || "vi";
-
-        const isValid = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
-        const hasApiType = isValid(this.options.apiType);
-        const hasApiVersion = isValid(this.options.apiVersion);
-
-        // bad user provided value, fallback to default
-        if (!hasApiType) ctx.API_TYPE = DEFAULT_API_TYPE;
-        if (!hasApiVersion) ctx.API_VERSION = DEFAULT_API_VERSION;
-
-        if (!hasApiType || !hasApiVersion) {
-            const detected = await fetchApiVersion(ctx);
-            if (detected) {
-                if (!hasApiType) ctx.API_TYPE = detected.apiType;
-                if (!hasApiVersion) ctx.API_VERSION = detected.apiVersion;
-                logger(ctx).info(`Zalo API type: ${ctx.API_TYPE}, version: ${ctx.API_VERSION}`);
-            } else {
-                logger(ctx).warn(
-                    `Cannot detect Zalo API version, using type: ${ctx.API_TYPE}, version: ${ctx.API_VERSION}`,
-                );
-            }
-        }
 
         const loginData = await login(ctx, this.enableEncryptParam);
         const serverInfo = await getServerInfo(ctx, this.enableEncryptParam);
@@ -150,7 +138,7 @@ export class Zalo {
             options.userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
         if (!options.language) options.language = "vi";
 
-        const ctx = createContext(this.options.apiType, this.options.apiVersion);
+        const ctx = this.createPinnedContext();
         Object.assign(ctx.options, this.options);
 
         const loginQRResult = await loginQR(

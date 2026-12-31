@@ -6,6 +6,7 @@
 //     "liveMessages": [ {"type": 0|1, "data": { …raw message… }} ] }
 //   liveMessages are emitted as "message" events (built like zca-js does) after the listener connects.
 //   An array answers successive calls (the last item repeats). Missing methods answer {"ok":true}.
+//   "ignored551Count": n is what the listener reports as ignored frames of command 551.
 //   "delays": { "<method>": ms } makes a method answer after a pause.
 // OPENZCA_FAKE_LOG   file that receives one JSON line per call: {"method","args"}.
 import fs from "node:fs";
@@ -57,6 +58,7 @@ class FakeListener extends EventEmitter {
     super();
     this.fixture = fixture;
     this.started = false;
+    this.ignored551Count = fixture.ignored551Count ?? 0;
   }
 
   start(options) {

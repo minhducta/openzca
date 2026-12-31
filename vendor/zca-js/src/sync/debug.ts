@@ -11,8 +11,9 @@ export const SYNC_DEBUG_ENV = "ZCA_JS_SYNC_DEBUG";
 
 const consoleLogger: SyncDebugLogger = (step, details) => {
     const time = new Date().toISOString();
-    if (details) console.log(`[${time}] [zca-js sync] ${step}`, JSON.stringify(details));
-    else console.log(`[${time}] [zca-js sync] ${step}`);
+    // openzca: stderr, because the stdout of `listen --raw` is data
+    if (details) console.error(`[${time}] [zca-js sync] ${step}`, JSON.stringify(details));
+    else console.error(`[${time}] [zca-js sync] ${step}`);
 };
 
 const envEnabled = () => {
@@ -21,7 +22,7 @@ const envEnabled = () => {
 };
 
 /**
- * @param option `true` to log to the console, a function to receive the logs, `false` to disable them
+ * @param option `true` to log to stderr, a function to receive the logs, `false` to disable them
  * even when the environment variable is set. When omitted, the environment variable decides.
  */
 export function createSyncDebugLogger(option?: boolean | SyncDebugLogger): SyncDebugLogger | undefined {

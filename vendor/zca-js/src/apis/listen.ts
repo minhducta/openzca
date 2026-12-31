@@ -106,6 +106,8 @@ export class Listener extends EventEmitter<ListenerEvents> {
 
     private id = 0;
     private pendingRequests = new Map<string, PendingRequest>();
+    /** openzca: frames of command 551 received and not handled, see `onmessage` */
+    public ignored551Count = 0;
     private syncTempKey?: { key: string; receivedAt: number };
 
     constructor(
@@ -286,7 +288,10 @@ export class Listener extends EventEmitter<ListenerEvents> {
 
                 if (this.pendingRequests.size > 0) await this.resolvePendingRequest(cmd, parsed);
 
-                if (version == 1 && ([501, 551].includes(cmd)) && subCmd == 0) {
+                // openzca: 2.4.0 handles 551 like 501, without saying what it is. Ignored as in 2.2.0, only counted.
+                if (version == 1 && cmd == 551) this.ignored551Count++;
+
+                if (version == 1 && cmd == 501 && subCmd == 0) {
                     const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
                     const { msgs } = parsedData;
                     for (const msg of msgs) {
