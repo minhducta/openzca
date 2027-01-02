@@ -1,8 +1,10 @@
 // `msg since`: every message (DMs and groups, the account's own included) from a point in time until
-// now, read back through the WebSocket's old_messages pages. Each message is the payload `listen --raw`
-// POSTs for it, so a webhook consumer can fill the gaps of a `listen` that was down.
+// now, read through the WebSocket's old_messages pages. Zalo serves those oldest first: no lastId gives
+// the oldest page it still holds (about two weeks back), lastId gives the messages after that one, and
+// only an empty page is the end (a page that is not full can have more after it). Each message is the
+// payload `listen --raw` POSTs for it, so a webhook consumer can fill the gaps of a `listen` that was down.
 import { ThreadType } from "zca-js";
-import { getRecentPageCursors, parseRecentMessageTs, type RecentThreadMessage } from "./history.js";
+import { parseRecentMessageTs, type RecentThreadMessage } from "./history.js";
 import { parseMaxInboundMediaFiles, parseToggleDefaultTrue } from "./listen-inbound.js";
 import {
   analyzeInboundMessage,
@@ -15,15 +17,17 @@ import type { ListenerLike } from "./listener-ipc.js";
 import type { StickerImage } from "./sticker.js";
 
 export type SinceStream = "user" | "group";
-export type SinceStopReason = "reached_ts" | "empty" | "max_pages" | "timeout" | "closed";
+/** Only "empty" means the stream was read to its end. */
+export type SinceStopReason = "empty" | "no_progress" | "max_pages" | "timeout" | "closed";
 
-export const SINCE_DEFAULT_MAX_PAGES = 50;
+/** A read starts at the oldest message Zalo holds, not at sinceMs, so the default is the limit. */
+export const SINCE_DEFAULT_MAX_PAGES = 200;
 export const SINCE_MAX_PAGES_LIMIT = 200;
 export const SINCE_DEFAULT_LOOKBACK_MS = 72 * 60 * 60 * 1000;
 export const SINCE_IDLE_TIMEOUT_MS = 12_000;
 
 export type SinceCrawlResult = {
-  /** Messages with ts >= sinceMs, each once, in page order (newest pages first). */
+  /** Messages with ts >= sinceMs, each once, in page order (DMs, then groups; oldest pages first). */
   messages: RecentThreadMessage[];
   /** Smallest ts seen, including messages older than sinceMs; null when no page had a message. */
   oldestTs: number | null;
@@ -57,8 +61,27 @@ export function normalizeSinceMessage(message: RecentThreadMessage, selfId: stri
 }
 
 /**
- * Reads the DM stream, then the group stream, newest first, until a page reaches `sinceMs`, a page
- * is empty, `maxPages` pages were read, the stream is idle for `idleTimeoutMs`, or the WebSocket
+ * The lastId that asks for the messages after this page: the msgId of its newest message (on equal
+ * times, the last one in the page). "" when no message of the page has a msgId.
+ */
+function nextPageCursor(page: RecentThreadMessage[]): string {
+  let cursor = "";
+  let newestTs = Number.NEGATIVE_INFINITY;
+  for (const entry of page) {
+    const msgId = String(entry?.data?.msgId ?? "").trim();
+    if (!msgId) continue;
+    const ts = parseRecentMessageTs(entry.data.ts);
+    if (ts < newestTs) continue;
+    newestTs = ts;
+    cursor = msgId;
+  }
+  return cursor;
+}
+
+/**
+ * Reads the DM stream, then the group stream, from the oldest page forward, and keeps the messages
+ * with ts >= `sinceMs`. A stream ends at an empty page (the only complete end), at a page that gives no
+ * new cursor, after `maxPages` pages, when it is idle for `idleTimeoutMs`, or when the WebSocket
  * closes. Calls listener.start() once and listener.stop() once.
  */
 export function crawlMessagesSince(
@@ -111,29 +134,23 @@ export function crawlMessagesSince(
       resolve({ messages: collected, oldestTs, pages, stopReason: stopReason as SinceCrawlResult["stopReason"] });
     };
 
-    const requestPage = (cursor: string | null): boolean => {
-      const stream = current();
-      if (!stream) return false;
-      const key = String(cursor ?? "").trim();
-      if (key) {
-        if (requestedCursors.has(key)) return false;
-        requestedCursors.add(key);
-      }
+    const requestPage = (stream: SinceStream, cursor: string | null) => {
+      if (cursor) requestedCursors.add(cursor);
       pages[stream] += 1;
       armIdleTimer();
-      listener.requestOldMessages(threadTypeOf(stream), key || null);
-      return true;
+      listener.requestOldMessages(threadTypeOf(stream), cursor);
     };
 
     const startNextStream = () => {
       streamIndex += 1;
       requestedCursors = new Set();
-      if (!current()) {
+      const stream = current();
+      if (!stream) {
         finish();
         return;
       }
       try {
-        requestPage(null);
+        requestPage(stream, null);
       } catch {
         endStream("closed");
       }
@@ -167,41 +184,33 @@ export function crawlMessagesSince(
         return;
       }
 
-      let reachedTs = false;
       for (const entry of page) {
         if (!entry || typeof entry !== "object" || !entry.data) continue;
         const message = normalizeSinceMessage(entry, selfId);
         const ts = parseRecentMessageTs(message.data.ts);
         if (ts <= 0) continue;
         if (oldestTs === null || ts < oldestTs) oldestTs = ts;
-        if (ts < options.sinceMs) {
-          reachedTs = true;
-          continue;
-        }
+        if (ts < options.sinceMs) continue;
         const key = `${message.threadId}:${String(message.data.msgId ?? "")}:${String(message.data.cliMsgId ?? "")}`;
         if (seen.has(key)) continue;
         seen.add(key);
         collected.push(message);
       }
 
-      if (reachedTs) {
-        endStream("reached_ts");
-        return;
-      }
       if (pages[stream] >= options.maxPages) {
         endStream("max_pages");
         return;
       }
-      try {
-        for (const cursor of getRecentPageCursors(page)) {
-          if (requestPage(cursor)) return;
-        }
-      } catch {
-        endStream("closed");
+      const cursor = nextPageCursor(page);
+      if (!cursor || requestedCursors.has(cursor)) {
+        endStream("no_progress");
         return;
       }
-      // Every cursor of this page was already asked for: nothing older comes back.
-      endStream("empty");
+      try {
+        requestPage(stream, cursor);
+      } catch {
+        endStream("closed");
+      }
     };
 
     const onError = (error: unknown) => {
@@ -292,6 +301,7 @@ export async function buildSincePayloads(
   return payloads;
 }
 
+/** True only when both streams were read to their end: nothing Zalo still holds is missing. */
 export function isSinceComplete(stopReason: Record<SinceStream, SinceStopReason>): boolean {
-  return STREAMS.every((stream) => stopReason[stream] === "reached_ts" || stopReason[stream] === "empty");
+  return STREAMS.every((stream) => stopReason[stream] === "empty");
 }

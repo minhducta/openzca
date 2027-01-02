@@ -1375,7 +1375,7 @@ msg
 
 msg
   .command("since <tsMs>")
-  .option("--max-pages <n>", "Pages to read per stream (DMs, groups), 1-200", "50")
+  .option("--max-pages <n>", "Pages to read per stream (DMs, groups), 1-200", "200")
   .option("-j, --json", "JSON output")
   .description(
     "List every message (DMs and groups, own messages included) since a Unix time in ms, as listen --raw payloads, oldest first",

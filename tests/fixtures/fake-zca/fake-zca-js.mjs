@@ -4,6 +4,7 @@
 //   { "ownId": "…", "responses": { "<method>": value | [value, …] | {"__throw": {"message","code"}} },
 //     "oldMessages": { "user": [ … ], "group": [ … ] }, "loginError": "…", "qrImage": "<base64>",
 //     "liveMessages": [ {"type": 0|1, "data": { …raw message… }} ] }
+//   oldMessages: each stream oldest first, as one page or as a list of pages (see old-messages.mjs).
 //   liveMessages are emitted as "message" events (built like zca-js does) after the listener connects.
 //   An array answers successive calls (the last item repeats). Missing methods answer {"ok":true}.
 //   "ignored551Count": n is what the listener reports as ignored frames of command 551.
@@ -15,6 +16,7 @@ import fs from "node:fs";
 import { EventEmitter } from "node:events";
 import { ThreadType, LoginQRCallbackEventType, ZaloApiError, UserMessage, GroupMessage } from "zca-js";
 import { createPhone } from "../../helpers/fake-phone.ts";
+import { oldMessagesPage } from "./old-messages.mjs";
 
 export * from "zca-js";
 
@@ -104,9 +106,7 @@ class FakeListener extends EventEmitter {
   requestOldMessages(threadType, lastId) {
     record("listener.requestOldMessages", [threadType, lastId ?? null]);
     const key = threadType === ThreadType.Group ? "group" : "user";
-    const pages = this.fixture.oldMessages?.[key] ?? [];
-    // First request returns the fixture page; later pages are empty.
-    const messages = lastId ? [] : pages;
+    const messages = oldMessagesPage(this.fixture.oldMessages?.[key] ?? [], lastId);
     const delay = Number(this.fixture.delays?.["listener.requestOldMessages"] ?? 0);
     const emit = () => this.emit("old_messages", structuredClone(messages), threadType);
     if (delay > 0) setTimeout(emit, delay);

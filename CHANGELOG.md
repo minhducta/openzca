@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `msg since` / `GET …/msg/since` reported `complete: true` without the recent messages: it took the first history page for the newest one, but Zalo sends the oldest first. It now reads forward until an empty page. `stopReason` `reached_ts` is gone, `no_progress` is new, `complete` is true only when both streams ended with `empty`, and `maxPages` defaults to 200 (was 50) because every read starts at the oldest message Zalo holds. `msg recent` and `db sync` still have the old order (known limitation, see README).
 - `msg react ... NONE` (remove reactions) failed with "Unsupported reaction": the enum value is the empty string.
 - `db sync ... --json` (and other commands whose last pending work is a DB request) could exit with code 0 and print nothing: the DB worker was unref'd even while a request or close was pending, so Node exited on an empty event loop. The worker is now referenced while requests are in flight and until it has closed.
 
