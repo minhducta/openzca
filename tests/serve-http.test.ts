@@ -360,13 +360,15 @@ test("msg since", async (t) => {
     {},
     {
       oldMessages: {
+        // Oldest first; the first page of each stream is older than the ts asked for.
         user: [
-          { threadId: "200", type: 0, data: { msgId: "9002", cliMsgId: "9102", uidFrom: "0", idTo: "200", ts: recent(1_000), msgType: "webchat", content: "mine" } },
-          { threadId: "200", type: 0, data: { msgId: "9001", cliMsgId: "9101", uidFrom: "200", idTo: ME, dName: "Friend A", ts: recent(5_000), msgType: "webchat", content: "hi" } },
+          [{ threadId: "200", type: 0, data: { msgId: "8999", cliMsgId: "9099", uidFrom: "200", idTo: ME, ts: recent(900_000), msgType: "webchat", content: "too old" } }],
+          [{ threadId: "200", type: 0, data: { msgId: "9001", cliMsgId: "9101", uidFrom: "200", idTo: ME, dName: "Friend A", ts: recent(5_000), msgType: "webchat", content: "hi" } }],
+          [{ threadId: "200", type: 0, data: { msgId: "9002", cliMsgId: "9102", uidFrom: "0", idTo: "200", ts: recent(1_000), msgType: "webchat", content: "mine" } }],
         ],
         group: [
-          { threadId: "300", type: 1, data: { msgId: "9003", cliMsgId: "9103", uidFrom: "201", idTo: "300", dName: "B", ts: recent(3_000), msgType: "webchat", content: "group hi" } },
-          { threadId: "300", type: 1, data: { msgId: "9000", cliMsgId: "9100", uidFrom: "201", idTo: "300", ts: recent(600_000), msgType: "webchat", content: "too old" } },
+          [{ threadId: "300", type: 1, data: { msgId: "9000", cliMsgId: "9100", uidFrom: "201", idTo: "300", ts: recent(600_000), msgType: "webchat", content: "too old" } }],
+          [{ threadId: "300", type: 1, data: { msgId: "9003", cliMsgId: "9103", uidFrom: "201", idTo: "300", dName: "B", ts: recent(3_000), msgType: "webchat", content: "group hi" } }],
         ],
       },
       delays: { "listener.requestOldMessages": 100 },
@@ -384,9 +386,9 @@ test("msg since", async (t) => {
       ["9001", "9003", "9002"],
     );
     assert.equal(reply.body.complete, true);
-    assert.deepEqual(reply.body.stopReason, { user: "empty", group: "reached_ts" });
-    assert.deepEqual(reply.body.pages, { user: 2, group: 1 });
-    assert.equal(reply.body.oldestTs, now - 600_000);
+    assert.deepEqual(reply.body.stopReason, { user: "empty", group: "empty" });
+    assert.deepEqual(reply.body.pages, { user: 4, group: 3 });
+    assert.equal(reply.body.oldestTs, now - 900_000);
     const own = reply.body.messages.find((message: any) => message.msgId === "9002");
     assert.equal(own.senderId, ME);
     assert.equal(own.metadata.isGroup, false);
@@ -395,6 +397,38 @@ test("msg since", async (t) => {
     assert.equal(group.metadata.isGroup, true);
     assert.equal(group.ts, recent(3_000));
     assert.equal(group.timestamp, Math.floor((now - 3_000) / 1000));
+  });
+
+  await t.test("a read cut by maxPages says so", async () => {
+    const reply = await since(`?ts=${now - 60_000}&maxPages=1`);
+    assert.equal(reply.status, 200, reply.text);
+    assert.deepEqual(reply.body.messages, []);
+    assert.equal(reply.body.complete, false);
+    assert.deepEqual(reply.body.stopReason, { user: "max_pages", group: "max_pages" });
+  });
+
+  await t.test("through listen.sock of a running listen", async () => {
+    const listenerCalls: Call[] = [];
+    const ipcServer = await ipc.startListenerIpcServer(trackedApi("u-listener", fixture, listenerCalls), "u", "session-since");
+    assert.ok(ipcServer);
+    try {
+      // The server's own session has no history: what comes back was read by the listener.
+      const { app: ipcApp, base: ipcBase } = await start({}, { fixture: fixtureWith({}, { oldMessages: {} }) });
+      try {
+        const reply = await call(ipcBase, "GET", `/v1/profiles/u/msg/since?ts=${now - 60_000}`);
+        assert.equal(reply.status, 200, reply.text);
+        assert.deepEqual(
+          reply.body.messages.map((message: any) => message.msgId),
+          ["9001", "9003", "9002"],
+        );
+        assert.equal(reply.body.complete, true);
+        assert.deepEqual(reply.body.pages, { user: 4, group: 3 });
+      } finally {
+        await ipcApp.close();
+      }
+    } finally {
+      await ipcServer!.close();
+    }
   });
 
   await t.test("ts is required, an integer, and not too old; maxPages is 1-200", async () => {
