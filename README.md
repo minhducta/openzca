@@ -139,9 +139,10 @@ Reply flows:
 - `--reply-message <json>` accepts either the original `message.data` object from `zca-js` or the current `openzca listen --raw` payload. Use this path when DB is disabled or when a caller already has the inbound payload in memory.
 - Use exactly one of `--reply-id` or `--reply-message`.
 `msg recent` keeps the previous live behavior by default. Use `--source db` to read only from the local SQLite store, or `--source auto` to try DB first and fall back to live history.
+Known limitation: where `msg recent` and `db sync` read the shared history streams (`old_messages`: DMs, and groups when the group-history endpoint fails), they still assume that Zalo sends the newest page first. Zalo sends the oldest first, so they can miss the latest messages. `msg since` reads in the right order.
 
 `msg since <tsMs>` fills the gaps of a `listen --webhook` consumer that was down (the webhook is not retried). It reads
-the account's shared history streams (`old_messages`, DMs first, then groups) from newest to oldest and returns every
+the account's shared history streams (`old_messages`, DMs first, then groups) from the oldest message Zalo still holds to the newest and returns every
 message with `ts >= tsMs`, each once (by `threadId:msgId:cliMsgId`), oldest first. Each message is the object
 `listen --raw --self` prints for it, built by the same code, except that media is not downloaded: `mediaPath(s)` and
 `quoteMediaPath(s)` are absent, the URLs are kept, and the `[media attached: …]` line of `content` shows the URL
@@ -156,15 +157,16 @@ openzca msg since "$(($(date +%s) * 1000 - 3600000))" --json
   "messages": [ { "threadId": "…", "msgId": "…", "content": "…", "chatType": "user", "senderId": "…", "ts": "…", "metadata": { … } } ],
   "complete": true,
   "oldestTs": 1765500000000,
-  "pages": { "user": 3, "group": 2 },
-  "stopReason": { "user": "reached_ts", "group": "reached_ts" }
+  "pages": { "user": 4, "group": 4 },
+  "stopReason": { "user": "empty", "group": "empty" }
 }
 ```
 
-- Each stream stops when a page reaches a message older than `tsMs` (`reached_ts`), a page is empty (`empty`), after
-  `--max-pages` pages (default 50, at most 200: `max_pages`), after 12 s without a page (`timeout`), or when the
-  WebSocket closes (`closed`). `complete` is `true` only when both streams stopped with `reached_ts` or `empty`;
-  otherwise messages may be missing.
+- Each stream stops at an empty page, its end (`empty`), when a page gives nothing to go on from (`no_progress`), after
+  `--max-pages` pages (default and limit 200: `max_pages`), after 12 s without a page (`timeout`), or when the
+  WebSocket closes (`closed`). `complete` is `true` only when both streams stopped with `empty`; otherwise messages
+  may be missing, and `messages` has what was read until then.
+- A read always starts at the oldest message Zalo holds (about two weeks back), whatever `tsMs` is.
 - `oldestTs` is the oldest message time seen, including messages older than `tsMs`.
 - `tsMs` may be at most `OPENZCA_SINCE_MAX_LOOKBACK_MS` in the past (default 72 hours).
 - When `zca listen` runs for the profile, pages are read through its `listen.sock`; otherwise the command opens the

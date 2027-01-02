@@ -337,7 +337,7 @@ Profile endpoints (paths after `/v1/profiles/{p}`; `*` = required). Lane: **R** 
 | POST | `/msg/undo` | `msgId`*, `cliMsgId`*, `threadId`*, `group` | W | `msg undo` |
 | POST | `/msg/edit` | `msgId`*, `cliMsgId`*, `threadId`*, `message`*, `group` | W | `msg edit` |
 | GET | `/msg/recent` | `threadId`*, `group`, `count`, `source` | R | `msg recent -j` |
-| GET | `/msg/since` | `ts`* (Unix ms), `maxPages` (1–200, default 50) | R | `msg since -j` (see below) |
+| GET | `/msg/since` | `ts`* (Unix ms), `maxPages` (1–200, default 200) | R | `msg since -j` (see below) |
 | POST | `/msg/pin` | `threadId`*, `group` | W | `msg pin` |
 | POST | `/msg/unpin` | `threadId`*, `group` | W | `msg unpin` |
 | GET | `/msg/list-pins` | – | R | `msg list-pins -j` |
@@ -414,23 +414,33 @@ on `msgId` on the consumer side.
   "messages": [ { "threadId": "…", "msgId": "…", "cliMsgId": "…", "content": "…", "chatType": "group", "senderId": "…", "ts": "1765500000123", "metadata": { "isGroup": true } } ],
   "complete": true,
   "oldestTs": 1765500000000,
-  "pages": { "user": 3, "group": 2 },
-  "stopReason": { "user": "reached_ts", "group": "reached_ts" }
+  "pages": { "user": 4, "group": 4 },
+  "stopReason": { "user": "empty", "group": "empty" }
 }
 ```
 
-- The server reads the DM stream, then the group stream, of `old_messages` from newest to oldest. A stream stops with
-  `stopReason`: `reached_ts` (a page had a message older than `ts`), `empty` (no older page), `max_pages`
-  (`maxPages` pages read), `timeout` (12 s without a page) or `closed` (the WebSocket closed).
-- `complete: true` when both streams stopped with `reached_ts` or `empty`: every message from `ts` until the request
-  is in `messages`. `complete: false` means messages may be missing (ask again with a later `ts`, a higher
-  `maxPages`, or later).
-- `oldestTs`: the oldest message time seen, including messages older than `ts` (`null` when no page had a message).
+- The server reads the DM stream, then the group stream, of `old_messages`. Zalo serves each from the **oldest** message
+  it still holds (about two weeks back) to the newest, so the server reads forward and drops what is older than `ts`.
+  A stream stops with `stopReason`: `empty` (an empty page: the end of the stream), `no_progress` (a page repeated, or
+  had no `msgId` to go on from), `max_pages` (`maxPages` pages read), `timeout` (12 s without a page) or `closed` (the
+  WebSocket closed).
+- `complete: true` only when both streams stopped with `empty`: every message from `ts` until the request that Zalo
+  still holds is in `messages`. `complete: false` means messages may be missing, the newest ones first; `messages` has
+  what was read until then. Ask again later, or with a higher `maxPages` after `max_pages`. A later `ts` does not help:
+  the read starts at the same place.
+- **Cost:** every read goes through all the messages Zalo holds, whatever `ts` is: one request to Zalo per page (at
+  most 50 messages seen per page) and one more for the empty page, per stream.
+- `oldestTs`: the oldest message time seen, including messages older than `ts` (`null` when no page had a message). In
+  practice how far back Zalo still goes; it says nothing about whether the read is complete.
 - `ts` is required and must be an integer; more than `OPENZCA_SINCE_MAX_LOOKBACK_MS` (default 72 h) in the past
   answers `400`.
 - WebSocket rules of section 8 apply (through `listen.sock` when `listen` runs, otherwise a short lease). One
   `msg/since` per profile runs at a time: a second one answers `409 conflict`. It runs in the read lane and does not
   hold up sends. A long crawl can hit `OPENZCA_SERVE_REQUEST_TIMEOUT_MS` (`504`).
+
+**Known limitation of `msg/recent` and `db/sync`.** Their reads of `old_messages` (DMs; groups when the group history
+endpoint fails) still assume that the first page is the newest and go the other way. They can return old messages
+instead of the latest ones, or stop before the latest. Use `msg/since` when no message may be missing.
 
 ### `POST …/history/preview`
 
@@ -676,8 +686,8 @@ Everything above is tested with a scripted fake of zca-js. Still to check with a
 - which errors mean "session expired" after a pooled session sits idle for hours (the classifier in
   `src/lib/serve/errors.ts`; extend it with `OPENZCA_SERVE_SESSION_ERROR_CODES`);
 - whether a pooled session stays valid while `zca listen` recycles and logs in again with the same cookie;
-- history reads (`old_messages`) and uploads proxied through a running `listen`, including `msg/since` (page size,
-  speed, and whether every self-sent message shows up in `old_messages`);
+- history reads (`old_messages`) and uploads proxied through a running `listen`, including `msg/since` (speed;
+  the order of the pages was measured on a real account on 2027-01-02);
 - the history preview: Zalo's real decoder with its restrictions, and what an Android phone answers;
 - QR login in the server process, including QR expiry and renewal;
 - Zalo's tolerance of the default write interval (300 ms) and of parallel reads.
